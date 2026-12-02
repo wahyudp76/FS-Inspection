@@ -17,7 +17,7 @@
 import { chromium } from 'playwright-core'
 
 const APP = process.env.APP || 'http://127.0.0.1:5199/'
-const RUTE = ['dashboard', 'inspeksi', 'unit', 'riwayat', 'service', 'pengaturan']
+const RUTE = ['dashboard', 'inspeksi', 'riwayat', 'service', 'pengaturan']
 
 let gagal = 0
 const cek = (nama, ok, extra = '') => {

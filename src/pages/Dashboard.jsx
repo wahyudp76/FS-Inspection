@@ -180,7 +180,7 @@ export default function Dashboard({ data, records, navigate, onRepairAll, repair
           accent="#0d9488"
           icon={<IconTruck size={15} />}
           hint={`${mesin.length} mesin · ${irrigator.length} irrigator`}
-          onClick={() => navigate('unit')}
+          onClick={() => navigate('inspeksi')}
         />
         <Kpi
           label="Siap Operasi"
@@ -313,7 +313,7 @@ export default function Dashboard({ data, records, navigate, onRepairAll, repair
                 height="fill"
                 centerLabel="total unit"
                 centerValue={sum.total}
-                onSlice={(name) => navigate('unit')}
+                onSlice={(name) => navigate('inspeksi')}
               />
             </Tunda>
             <div className="mt-auto space-y-1.5 pt-2">
@@ -484,7 +484,7 @@ export default function Dashboard({ data, records, navigate, onRepairAll, repair
             title="Unit Prioritas Perbaikan"
             sub="Unit Rusak/Kritis lebih dulu, lalu skor terendah"
             right={
-              <button onClick={() => navigate('unit')} className="btn-ghost !py-1 !text-[11px]">
+              <button onClick={() => navigate('inspeksi')} className="btn-ghost !py-1 !text-[11px]">
                 Semua unit <IconChevron size={12} />
               </button>
             }

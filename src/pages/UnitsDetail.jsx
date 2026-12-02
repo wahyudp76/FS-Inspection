@@ -6,7 +6,7 @@ import { GradePill, KondisiPill, StatusPill, ScoreRing } from '../components/ui'
 import { IconX, IconAlert, IconClipboard, IconTruck, IconDroplet } from '../components/icons'
 import { GROUP_ICON } from '../components/icons'
 
-export default function DetailDrawer({ unit, data, records, onClose, navigate }) {
+export default function DetailDrawer({ unit, data, records, onClose, navigate, onInspeksi }) {
   const groups = unit.tipe === 'Mesin' ? data.groups.mesin : data.groups.irrigator
   const history = records.filter((r) => r.tipe === unit.tipe && r.kode === unit.kode).slice(0, 4)
 
@@ -146,7 +146,7 @@ export default function DetailDrawer({ unit, data, records, onClose, navigate })
           <button className="btn-ghost !text-[12px]" onClick={onClose}>Tutup</button>
           <button
             className="btn-primary ml-auto !text-[12px]"
-            onClick={() => { onClose(); navigate('inspeksi', { tipe: unit.tipe, kode: unit.kode }) }}
+            onClick={() => { onInspeksi?.(); onClose(); navigate('inspeksi', { tipe: unit.tipe, kode: unit.kode }) }}
           >
             <IconClipboard size={14} /> Inspeksi unit ini
           </button>

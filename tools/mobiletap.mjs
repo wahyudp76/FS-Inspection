@@ -20,7 +20,7 @@ const { chromium } = require_('playwright-core')
 
 const BASE = process.env.BASE || 'http://127.0.0.1:5199'
 const EP = process.env.EP || 'http://127.0.0.1:8111/exec'
-const ROUTES = ['dashboard', 'inspeksi', 'unit', 'riwayat', 'service', 'pengaturan']
+const ROUTES = ['dashboard', 'inspeksi', 'riwayat', 'service', 'pengaturan']
 const DEVICES = [
   { id: '360', label: 'Android 360×800', w: 360, h: 800 },
   { id: '390', label: 'HP 390×844', w: 390, h: 844 },

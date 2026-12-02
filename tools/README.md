@@ -70,6 +70,10 @@ Urutan aman: jalankan `dataquality` lebih dulu (ia memuat ulang mock lewat
 | `delaycheck.mjs` | `BASE=… EP=… node tools/delaycheck.mjs` (opsional `VP=HP`) | **Delay reminder**: tunda pengingat dari detail & dari form Catat Service, unit pindah ke tab Ditunda (tb_service3) |
 | `livedeploy.mjs` | `EP=<url deployment> node tools/livedeploy.mjs` | **deployment produksi**, hanya aksi baca (ping/master/history/svcread/audit) |
 
+Rute yang diuji alat (ronde 22): `dashboard`, `inspeksi` (tab gabungan “Inspeksi & Unit”),
+`riwayat`, `service`, `pengaturan`. Rute lama `#/unit` masih dialihkan ke tab gabungan,
+tetapi tidak lagi dipakai di daftar rute alat.
+
 Catatan `BASE`/`EP`:
 
 - `BASE` = alamat web uji (default `http://127.0.0.1:5199`).

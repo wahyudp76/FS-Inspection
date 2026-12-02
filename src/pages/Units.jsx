@@ -6,7 +6,7 @@ import DetailDrawer from './UnitsDetail'
 
 const PAGE = 20
 
-export default function Units({ data, records, navigate }) {
+export default function Units({ data, records, navigate, onInspeksi }) {
   const [tipe, setTipe] = useState('Semua')
   const [q, setQ] = useState('')
   const [wilayahSel, setWilayahSel] = useState([])
@@ -266,7 +266,10 @@ export default function Units({ data, records, navigate }) {
                     </td>
                     <td className="px-4 py-2.5 text-right">
                       <button
-                        onClick={() => navigate('inspeksi', { tipe: u.tipe, kode: u.kode })}
+                        onClick={() => {
+                          onInspeksi?.()
+                          navigate('inspeksi', { tipe: u.tipe, kode: u.kode })
+                        }}
                         className="tap rounded-lg border border-slate-900/10 bg-slate-900/[0.03] px-2.5 text-[10.5px] font-semibold text-slate-700 transition hover:border-brand/40 hover:text-brand"
                       >
                         Inspeksi
@@ -293,7 +296,16 @@ export default function Units({ data, records, navigate }) {
         )}
       </Card>
 
-      {detail && <DetailDrawer unit={detail} data={data} records={records} onClose={() => setDetail(null)} navigate={navigate} />}
+      {detail && (
+        <DetailDrawer
+          unit={detail}
+          data={data}
+          records={records}
+          onClose={() => setDetail(null)}
+          navigate={navigate}
+          onInspeksi={onInspeksi}
+        />
+      )}
     </div>
   )
 }

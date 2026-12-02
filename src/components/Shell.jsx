@@ -11,8 +11,8 @@ import logoUrl from '../assets/logo-color-192.png'
 
 const NAV = [
   { id: 'dashboard', label: 'Dashboard', icon: IconGauge, desc: 'Ringkasan & analitik' },
-  { id: 'inspeksi', label: 'Inspeksi', icon: IconClipboard, desc: 'Form checklist' },
-  { id: 'unit', label: 'Data Unit', icon: IconList, desc: 'Master aset' },
+  /* ronde 22: tab "Inspeksi" & "Data Unit" digabung — satu menu, dua mode di dalamnya */
+  { id: 'inspeksi', label: 'Inspeksi & Unit', icon: IconClipboard, desc: 'Checklist & master aset' },
   { id: 'riwayat', label: 'Riwayat', icon: IconHistory, desc: 'Hasil inspeksi' },
   { id: 'service', label: 'Service Engine', icon: IconWrench, desc: 'Perawatan & jadwal' },
   { id: 'pengaturan', label: 'Pengaturan', icon: IconSettings, desc: 'Koneksi sheet' },

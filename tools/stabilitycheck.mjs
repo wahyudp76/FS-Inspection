@@ -99,7 +99,7 @@ const jalankan = async () => {
     const { page, err } = await buka(browser)
     await page.goto(`${BASE}/#/dashboard`, { waitUntil: 'networkidle' })
     await page.waitForTimeout(3000)
-    const rute = ['riwayat', 'service', 'unit', 'inspeksi', 'pengaturan', 'dashboard']
+    const rute = ['riwayat', 'service', 'inspeksi', 'pengaturan', 'dashboard']
     for (let i = 0; i < 20; i++) {
       await page.evaluate((r) => { window.location.hash = `#/${r}` }, rute[i % rute.length])
       await page.waitForTimeout(180)

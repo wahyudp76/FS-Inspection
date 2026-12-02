@@ -30,7 +30,7 @@ const DEVICES = [
   { id: '412', label: 'Pixel besar 412×915', w: 412, h: 915, dpr: 2.6 },
   { id: '768', label: 'Tablet 768×1024', w: 768, h: 1024, dpr: 2 },
 ]
-const ROUTES = ['dashboard', 'inspeksi', 'unit', 'riwayat', 'service', 'pengaturan']
+const ROUTES = ['dashboard', 'inspeksi', 'riwayat', 'service', 'pengaturan']
 
 const MIN_TAP = 44 // px CSS
 const MIN_TAP_KECIL = 36 // di bawah ini = temuan berat

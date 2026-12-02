@@ -71,6 +71,14 @@ const jalankan = async () => {
   await page.goto(`${BASE}/#/inspeksi`, { waitUntil: 'networkidle' })
   await page.waitForTimeout(4000)
 
+  /* ronde 22: “Inspeksi” & “Data Unit” jadi satu tab dengan dua mode.
+     Uji ini butuh mode formulir (pemilih unit + checklist). */
+  const modeForm = page.locator('button:has-text("Catat Inspeksi"):visible').first()
+  if (await modeForm.count()) {
+    await modeForm.click()
+    await page.waitForTimeout(1200)
+  }
+
   /* pilih unit lewat kotak cari */
   await page.locator('input').first().fill(kode)
   await page.waitForTimeout(1200)

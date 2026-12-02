@@ -4,8 +4,7 @@ import Dashboard from './pages/Dashboard'
 /* Halaman selain Dashboard dimuat saat dibutuhkan (code splitting per rute):
    unduhan pertama lebih kecil, halaman lain diambil saat tab-nya dibuka dan
    setelah itu tersimpan di cache service worker (tetap bisa offline). */
-const Inspect = lazy(() => import('./pages/Inspect'))
-const Units = lazy(() => import('./pages/Units'))
+const Inspection = lazy(() => import('./pages/Inspection'))
 const History = lazy(() => import('./pages/History'))
 const Service = lazy(() => import('./pages/Service'))
 const Settings = lazy(() => import('./pages/Settings'))
@@ -281,9 +280,17 @@ export default function App() {
     const isi = (() => {
     switch (route) {
       case 'inspeksi':
-        return <Inspect data={data} records={allRecords} onSubmitted={handleSubmitted} navigate={navigate} initial={params} />
       case 'unit':
-        return <Units data={data} records={allRecords} navigate={navigate} />
+        /* satu tab untuk checklist & master aset; rute lama #/unit dialihkan */
+        return (
+          <Inspection
+            data={data}
+            records={allRecords}
+            onSubmitted={handleSubmitted}
+            navigate={navigate}
+            initial={params}
+          />
+        )
       case 'riwayat':
         return (
           <History
@@ -346,7 +353,12 @@ export default function App() {
       offline={sync.offline}
       demo={demo}
       master={masterInfo}
-      onAddInspect={() => setQuickOpen(true)}
+      onAddInspect={() => {
+        /* ronde 22: tombol header langsung membuka mode formulir di tab gabungan */
+        try { localStorage.setItem('fsi:inspeksi-mode', 'form') } catch (e) {}
+        navigate('inspeksi')
+        setQuickOpen(true)
+      }}
       onAddService={() => {
         if (route !== 'service') navigate('service')
         setSvcSignal((n) => n + 1)

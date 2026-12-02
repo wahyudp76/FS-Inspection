@@ -56,7 +56,7 @@ const tekanSinkron = async (page) => {
 }
 
 const bukaUnit = async (page) => {
-  await page.goto(APP + '#/unit', { waitUntil: 'networkidle' })
+  await page.goto(APP + '#/inspeksi', { waitUntil: 'networkidle' })
   await page.waitForTimeout(2000)
   await page.locator('input[type=text], input:not([type])').first().fill(KODE)
   await page.waitForTimeout(1200)
