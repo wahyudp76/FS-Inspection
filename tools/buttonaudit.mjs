@@ -22,7 +22,10 @@ const { chromium } = require_('playwright-core')
 const BASE = process.env.BASE || 'http://127.0.0.1:5199'
 const EP = process.env.EP || 'http://127.0.0.1:8111/exec'
 const MODE = process.env.MODE || 'both'
-const ROUTES = (process.env.ROUTES || 'dashboard,inspeksi,unit,riwayat,service,pengaturan').split(',')
+const ROUTES = (process.env.ROUTES || 'dashboard,inspeksi,riwayat,service,pengaturan').split(',')
+/* ronde 22: tab “Inspeksi & Unit” punya dua mode. Keduanya diaudit terpisah supaya
+   tombol milik mode yang tidak aktif tidak dilaporkan “tidak bereaksi”. */
+const MODE_TAB = process.env.TAB_MODE || ''
 
 const VIEW = {
   desktop: { label: 'Desktop 1440x900', w: 1440, h: 900, dpr: 1, mobile: false },
@@ -84,6 +87,13 @@ const potret = () => {
     buka: document.querySelectorAll('[role="listbox"], [role="menu"], [role="option"]').length,
     terbuka: document.querySelectorAll('[aria-expanded="true"]').length,
     pilihan: [...document.querySelectorAll('[aria-pressed="true"]')].map((e) => (e.textContent || '').trim().slice(0, 20)).join('|'),
+    /* Segmented (filter Mesin/Irrigator/Semua, KPI, dll.) TIDAK memakai
+       aria-pressed, jadi perubahannya dulu tidak terdeteksi → dilaporkan
+       “tidak bereaksi” padahal tabel sudah tersaring. */
+    aktif: [...document.querySelectorAll('.bg-slate-900\\/10, [aria-selected="true"]')].map((e) => (e.textContent || '').trim().slice(0, 24)).join('|'),
+    /* baris & sel tabel berubah saat filter berjalan (mis. Mesin → Irrigator) */
+    baris: document.querySelectorAll('main table tbody tr').length,
+    sel: (document.querySelector('main table tbody')?.innerText || '').slice(0, 400),
     nilai: [...document.querySelectorAll('main input, main select')].map((e) => e.value).join('|'),
     toast: document.querySelectorAll('[role="status"]').length,
   }
@@ -130,10 +140,13 @@ for (const mode of MODE === 'both' ? ['desktop', 'mobile'] : [MODE]) {
       acceptDownloads: true,
       timezoneId: 'Asia/Jakarta',
     })
-    await ctx.addInitScript((ep) => {
+    await ctx.addInitScript(({ ep, mode }) => {
       if (!localStorage.getItem('fsi:endpoint')) localStorage.setItem('fsi:endpoint', ep)
-    }, EP)
+      if (mode) localStorage.setItem('fsi:inspeksi-mode', mode)
+    }, { ep: EP, mode: MODE_TAB })
+    if (MODE_TAB) await ctx.addInitScript((mode) => localStorage.setItem('fsi:inspeksi-mode', mode), MODE_TAB)
     const url = `${BASE}/#/${rute}`
+    const labelRute = MODE_TAB && rute === 'inspeksi' ? `${rute}[${MODE_TAB}]` : rute
     const jeda = rute === 'service' ? 2600 : 1600
     const bukaHalaman = async () => {
       const page = await ctx.newPage()
@@ -145,7 +158,7 @@ for (const mode of MODE === 'both' ? ['desktop', 'mobile'] : [MODE]) {
 
     let page = await bukaHalaman()
     const { unik, total } = await page.evaluate(daftarTombol)
-    console.log(`${v.label}/${rute}: ${total} tombol · ${unik.length} jenis diuji`)
+    console.log(`${v.label}/${labelRute}: ${total} tombol · ${unik.length} jenis diuji`)
     await page.close()
 
     for (const t of unik) {
@@ -171,7 +184,8 @@ for (const mode of MODE === 'both' ? ['desktop', 'mobile'] : [MODE]) {
       const berubah = (a, b) =>
         a.dialog !== b.dialog || a.teks !== b.teks || a.hash !== b.hash || a.jumlah !== b.jumlah ||
         a.buka !== b.buka || a.terbuka !== b.terbuka || a.pilihan !== b.pilihan ||
-        a.nilai !== b.nilai || a.toast !== b.toast
+        a.nilai !== b.nilai || a.toast !== b.toast || a.aktif !== b.aktif ||
+        a.baris !== b.baris || a.sel !== b.sel
       const adaReaksi = popupTerbuka || bukaTab || unduhFile || !!konfirmasi || berubah(sebelum, sesudah) || t.disabled || t.luar
 
       /* pop-up: pastikan bisa ditutup */
@@ -185,15 +199,15 @@ for (const mode of MODE === 'both' ? ['desktop', 'mobile'] : [MODE]) {
           await page.waitForTimeout(350)
           masih = await page.evaluate(() => document.querySelectorAll('[role="dialog"]').length)
         }
-        if (masih) catat('sedang', `[${v.label}] ${rute}: pop-up dari "${t.teks}" tidak bisa ditutup`, { tombol: t.teks })
+        if (masih) catat('sedang', `[${v.label}] ${labelRute}: pop-up dari "${t.teks}" tidak bisa ditutup`, { tombol: t.teks })
       }
       page.off('pageerror', onErr)
       page.off('dialog', onDialog)
 
-      if (errs.length) catat('berat', `[${v.label}] ${rute}: error JS saat menekan "${t.teks}"`, errs.slice(0, 2))
-      else if (!adaReaksi && !t.aktif) catat('sedang', `[${v.label}] ${rute}: tombol "${t.teks}" tidak bereaksi`, { tombol: t.teks, tag: t.tag })
+      if (errs.length) catat('berat', `[${v.label}] ${labelRute}: error JS saat menekan "${t.teks}"`, errs.slice(0, 2))
+      else if (!adaReaksi && !t.aktif) catat('sedang', `[${v.label}] ${labelRute}: tombol "${t.teks}" tidak bereaksi`, { tombol: t.teks, tag: t.tag })
       else if (t.pilihan && !popupTerbuka && sesudah.teks === sebelum.teks && sesudah.pilihan === sebelum.pilihan)
-        catat('ringan', `[${v.label}] ${rute}: pilihan "${t.teks}" tidak mengubah isi (mungkin sudah aktif)`, { tombol: t.teks })
+        catat('ringan', `[${v.label}] ${labelRute}: pilihan "${t.teks}" tidak mengubah isi (mungkin sudah aktif)`, { tombol: t.teks })
 
       await page.close()
     }

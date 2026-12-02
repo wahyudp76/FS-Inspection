@@ -74,6 +74,23 @@ Rute yang diuji alat (ronde 22): `dashboard`, `inspeksi` (tab gabungan “Inspek
 `riwayat`, `service`, `pengaturan`. Rute lama `#/unit` masih dialihkan ke tab gabungan,
 tetapi tidak lagi dipakai di daftar rute alat.
 
+Kelompok uji praktis (lihat `package.json`):
+
+```bash
+npm run test:data       # dataquality + apicheck + livedata
+npm run test:sync       # refreshtest + synctest + mastertest
+npm run test:tampilan   # mobilecheck + desktopcheck + themetest + layoutcheck
+npm run test:tombol     # buttonaudit (semua rute, dua viewport)
+TAB_MODE=data|form npm run test:tombol   # khusus tab gabungan “Inspeksi & Unit”
+```
+
+**Penting:** server uji Vite harus dijalankan **dengan** endpoint, kalau tidak semua
+uji tarikan data akan nol:
+
+```bash
+VITE_APPS_SCRIPT_URL=http://127.0.0.1:8111/exec npx vite --port 5199
+```
+
 Catatan `BASE`/`EP`:
 
 - `BASE` = alamat web uji (default `http://127.0.0.1:5199`).

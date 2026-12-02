@@ -315,9 +315,13 @@ console.log('\n== 7. Warna kolom KONDISI (Kritis tidak boleh hijau) ==')
     buat('Kritis', '#00ff00', [lebarRange]), // aturan “nakal” yang menimpa semua
   ])
 
-  /* baris uji: unit berstatus Rusak dengan komponen C → KONDISI harus Kritis */
-  const barisUji = (kode) => mesinC.grid.findIndex((r) => String(r?.[cKode - 1] || '').trim() === kode) + 1
-  const rD = barisUji('DEM0074')
+  /* Baris uji dipilih dari DATA, bukan kode tetap: sheet produksi berubah, dulu
+     DEM0074 selalu dianggap Kritis padahal sekarang semua komponennya “A”.
+     Pilih unit yang komponennya memang memuat C; kalau tidak ada, ambil baris
+     pertama dan paksa KONDISI-nya “Kritis” (yang diuji adalah WARNA, bukan skor). */
+  const iC = headC.findIndex((h) => String(h || '').trim() === 'C') + 1
+  const idxKritis = mesinC.grid.findIndex((r, i) => i > 0 && Number(r?.[iC - 1] || 0) > 0)
+  const rD = idxKritis > 0 ? idxKritis + 1 : 2
   mesinC.setCell(rD, cKond, 'Kritis')
   const sebelum = mesinC.effective(rD, cKond)
   cek('reproduksi: sel “Kritis” tampil hijau karena aturan lama', sebelum.background !== '#f4c7c3', `warna efektif ${sebelum.background}`)
@@ -328,8 +332,10 @@ console.log('\n== 7. Warna kolom KONDISI (Kritis tidak boleh hijau) ==')
   cek('sesudah syncmaster: sel “Kritis” berwarna merah', sesudah.background === '#f4c7c3', `warna efektif ${sesudah.background}`)
   cek('syncmaster melaporkan warna KONDISI terpasang', (smC.result || []).every((t) => !/warna KONDISI memakai warna sel saja/.test(t)))
 
-  /* baris “Baik” harus hijau */
-  const barisBaik = mesinC.grid.findIndex((r, i) => i > 0 && String(r?.[cKode - 1] || '').trim() === 'DEC0030') + 1
+  /* baris “Baik” harus hijau — pilih baris lain yang komponennya tanpa C/B */
+  const iB = headC.findIndex((h) => String(h || '').trim() === 'B') + 1
+  const idxBaik = mesinC.grid.findIndex((r, i) => i > 0 && rD !== i + 1 && Number(r?.[iC - 1] || 0) === 0 && Number(r?.[iB - 1] || 0) === 0)
+  const barisBaik = idxBaik > 0 ? idxBaik + 1 : 3
   const efektifBaik = mesinC.effective(barisBaik, cKond)
   cek('baris “Baik” tetap hijau', efektifBaik.background === '#d9ead3', `${String(mesinC.cell(barisBaik, cKond))} → ${efektifBaik.background}`)
 
@@ -358,7 +364,7 @@ console.log('\n== 7. Warna kolom KONDISI (Kritis tidak boleh hijau) ==')
   ])
   const ctxR2 = loadCode(envR2)
   post(ctxR2, { action: 'repair', payload: { sheet: 'master' } })
-  const rD2 = mesinR.grid.findIndex((r) => String(r?.[kcR - 1] || '').trim() === 'DEM0074') + 1
+  const rD2 = mesinR.grid.findIndex((r, i) => i > 0 && Number(r?.[mesinR.grid[0].findIndex((h) => String(h || '').trim() === 'C')] || 0) > 0) + 1 || 2
   cek('repair juga membetulkan warna KONDISI', mesinR.effective(rD2, kdR).background === '#f4c7c3', `${String(mesinR.cell(rD2, kdR))} → ${mesinR.effective(rD2, kdR).background}`)
 }
 
