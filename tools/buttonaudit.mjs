@@ -34,6 +34,8 @@ const VIEW = {
 
 const temuan = []
 const catat = (tingkat, pesan, detail) => temuan.push({ tingkat, pesan, detail })
+/* “pilihan sudah aktif” bukan temuan: dicatat terpisah sebagai informasi. */
+const info = []
 
 /* daftar tombol unik (jenis, bukan setiap baris tabel) */
 function daftarTombol() {
@@ -206,8 +208,17 @@ for (const mode of MODE === 'both' ? ['desktop', 'mobile'] : [MODE]) {
 
       if (errs.length) catat('berat', `[${v.label}] ${labelRute}: error JS saat menekan "${t.teks}"`, errs.slice(0, 2))
       else if (!adaReaksi && !t.aktif) catat('sedang', `[${v.label}] ${labelRute}: tombol "${t.teks}" tidak bereaksi`, { tombol: t.teks, tag: t.tag })
-      else if (t.pilihan && !popupTerbuka && sesudah.teks === sebelum.teks && sesudah.pilihan === sebelum.pilihan)
-        catat('ringan', `[${v.label}] ${labelRute}: pilihan "${t.teks}" tidak mengubah isi (mungkin sudah aktif)`, { tombol: t.teks })
+      else if (t.pilihan && !popupTerbuka && sesudah.teks === sebelum.teks && sesudah.pilihan === sebelum.pilihan) {
+        /* Pilihan yang MEMANG sudah aktif (Segmented/tab terpilih) diklik ulang
+           memang tidak mengubah apa pun — itu perilaku benar, bukan temuan.
+           Sebelumnya semuanya dilaporkan “ringan” sehingga laporan audit penuh
+           kebisingan (33 catatan pada ronde 23). */
+        const sudahAktif =
+          sesudah.aktif.includes(t.teks) || sebelum.aktif.includes(t.teks) ||
+          new RegExp(`(^|\\|)${t.teks.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|\\|)`).test(sesudah.aktif)
+        if (sudahAktif) info.push({ rute: labelRute, perangkat: v.label, tombol: t.teks })
+        else catat('ringan', `[${v.label}] ${labelRute}: pilihan "${t.teks}" tidak mengubah isi`, { tombol: t.teks })
+      }
 
       await page.close()
     }
@@ -217,7 +228,7 @@ for (const mode of MODE === 'both' ? ['desktop', 'mobile'] : [MODE]) {
 await browser.close()
 
 mkdirSync('audit-shots', { recursive: true })
-writeFileSync('audit-shots/buttonaudit.json', JSON.stringify({ temuan }, null, 1))
+writeFileSync('audit-shots/buttonaudit.json', JSON.stringify({ temuan, info }, null, 1))
 const berat = temuan.filter((t) => t.tingkat === 'berat')
 const sedang = temuan.filter((t) => t.tingkat === 'sedang')
 const ringan = temuan.filter((t) => t.tingkat === 'ringan')
@@ -227,5 +238,10 @@ for (const t of [...berat, ...sedang, ...ringan]) {
   if (t.detail) console.log('      ' + JSON.stringify(t.detail).slice(0, 200))
 }
 console.log(`\nRingkasan: ${berat.length} berat · ${sedang.length} sedang · ${ringan.length} ringan`)
+if (info.length) {
+  console.log(`ℹ️  ${info.length} klik pada pilihan yang memang sudah aktif — bukan temuan`)
+  const unik = [...new Set(info.map((x) => x.tombol))]
+  console.log(`   ${unik.slice(0, 8).join(' · ')}${unik.length > 8 ? ' …' : ''}`)
+}
 console.log('detail → audit-shots/buttonaudit.json')
 process.exit(berat.length ? 1 : 0)

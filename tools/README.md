@@ -67,6 +67,7 @@ Urutan aman: jalankan `dataquality` lebih dulu (ia memuat ulang mock lewat
 | `stabilitycheck.mjs` | `node tools/stabilitycheck.mjs` | muat ulang 5×: memori tidak merangkak naik |
 | `themetest.mjs` | `node tools/themetest.mjs` | tidak ada sisa tema gelap, kontras & aksen logo |
 | `layoutcheck.mjs` | `node tools/layoutcheck.mjs` | tinggi kartu seragam per baris, grafik mengisi kotak |
+| `runall.mjs` | `npm run test:semua` | seluruh rangkaian audit berurutan + ringkasan (`SKIP`, `RINGKAS`) |
 | `delaycheck.mjs` | `BASE=… EP=… node tools/delaycheck.mjs` (opsional `VP=HP`) | **Delay reminder**: tunda pengingat dari detail & dari form Catat Service, unit pindah ke tab Ditunda (tb_service3) |
 | `livedeploy.mjs` | `EP=<url deployment> node tools/livedeploy.mjs` | **deployment produksi**, hanya aksi baca (ping/master/history/svcread/audit) |
 
@@ -83,6 +84,17 @@ npm run test:tampilan   # mobilecheck + desktopcheck + themetest + layoutcheck
 npm run test:tombol     # buttonaudit (semua rute, dua viewport)
 TAB_MODE=data|form npm run test:tombol   # khusus tab gabungan “Inspeksi & Unit”
 ```
+
+Satu perintah untuk seluruh rangkaian (berurutan, ada tenggang per alat):
+
+```bash
+BASE=http://127.0.0.1:5199 EP=http://127.0.0.1:8111/exec npm run test:semua
+SKIP=buttonaudit,mobilecheck npm run test:semua          # lompati alat berat
+RINGKAS=/tmp/hasil.json npm run test:semua               # simpan ringkasan JSON
+```
+
+`tools/runall.mjs` menandai alat yang melewati tenggang sebagai **TIMEOUT**
+(tidak menghentikan rangkaian) dan keluar dengan kode 1 bila ada yang GAGAL.
 
 **Penting:** server uji Vite harus dijalankan **dengan** endpoint, kalau tidak semua
 uji tarikan data akan nol:
