@@ -256,10 +256,15 @@ export function makeEnv({ extraSheets = {}, locale = process.env.SHEET_LOCALE ||
         HH: pad(d.getUTCHours()),
         mm: pad(d.getUTCMinutes()),
         ss: pad(d.getUTCSeconds()),
+        /* Apps Script mendukung pola M (bulan tanpa 0) & d (tanggal tanpa 0);
+           mock dulu tidak, sehingga formatDate(...,'M') menghasilkan "undefined"
+           dan nama bulan jadi rusak pada data inspeksi bulanan. */
+        M: d.getUTCMonth() + 1,
+        d: d.getUTCDate(),
       }
       return pattern
         .replace(/'([^']*)'/g, (_, lit) => `\u0000${lit}\u0001`)
-        .replace(/yyyy|MM|dd|HH|mm|ss/g, (t) => map[t])
+        .replace(/yyyy|MM|dd|HH|mm|ss|M|d/g, (t) => map[t])
         .replace(/\u0000([^\u0001]*)\u0001/g, '$1')
     },
     getUuid: () => 'uuid-' + Math.random().toString(36).slice(2),

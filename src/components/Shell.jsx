@@ -4,7 +4,7 @@ import { cx, relativeTime } from '../lib/analytics'
 import {
   IconGauge, IconClipboard, IconList, IconHistory, IconSettings, IconMenu, IconX,
   IconCloud, IconCloudOff, IconExternal, IconRefresh, IconPlus, IconChevron, IconWrench,
-  IconAlert, IconCheck,
+  IconAlert, IconCheck, IconCalendar,
 } from './icons'
 import { TARGET_SHEET } from '../lib/config'
 import logoUrl from '../assets/logo-color-192.png'
@@ -12,7 +12,9 @@ import logoUrl from '../assets/logo-color-192.png'
 const NAV = [
   { id: 'dashboard', label: 'Dashboard', icon: IconGauge, desc: 'Ringkasan & analitik' },
   /* ronde 22: tab "Inspeksi" & "Data Unit" digabung — satu menu, dua mode di dalamnya */
-  { id: 'inspeksi', label: 'Inspeksi & Unit', icon: IconClipboard, desc: 'Checklist & master aset' },
+  { id: 'inspeksi', label: 'Cek Fisik', icon: IconClipboard, desc: 'Cek fisik tahunan Workshop' },
+  /* ronde 24: inspeksi bulanan tim Mekanik Field Support — formulir FS.01/FS.02 */
+  { id: 'inspeksi-bulanan', label: 'Cek Inspeksi', icon: IconCalendar, desc: 'Inspeksi bulanan FS PG2' },
   { id: 'riwayat', label: 'Riwayat', icon: IconHistory, desc: 'Hasil inspeksi' },
   { id: 'service', label: 'Service Engine', icon: IconWrench, desc: 'Perawatan & jadwal' },
   { id: 'pengaturan', label: 'Pengaturan', icon: IconSettings, desc: 'Koneksi sheet' },

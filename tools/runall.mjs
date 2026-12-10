@@ -27,6 +27,7 @@ const SUITE = [
   ['synctest', 240, {}],
   ['mastertest', 300, {}],
   ['e2echeck', 240, {}],
+  ['inscheck', 300, {}],
   ['svcquality', 240, {}],
   ['svcdeep', 240, {}],
   ['svckpi', 420, {}],

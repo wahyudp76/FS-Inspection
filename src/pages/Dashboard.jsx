@@ -10,6 +10,7 @@ import { Donut, WilayahChart, IssuesBar, GroupRadar, TrendChart, ScoreHistogramS
 import BucketModal from '../components/BucketModal'
 import Tunda from '../components/Tunda'
 import DetailDrawer from './UnitsDetail'
+import AlurDuaCek from '../components/AlurDuaCek'
 import {
   IconTruck, IconDroplet, IconShield, IconAlert, IconClipboard, IconTrend, IconChevron, IconSpark,
   IconCalendar, IconUser, IconGauge, IconList, IconCheck,
@@ -226,6 +227,9 @@ export default function Dashboard({ data, records, navigate, onRepairAll, repair
         />
       </div>
 
+      {/* ---------------- dua alur: cek fisik (Workshop) vs cek inspeksi (FS) ---------------- */}
+      <AlurDuaCek data={data} records={records} navigate={navigate} />
+
       {/* ---------------- insight banner ---------------- */}
       <div className="card card-pad flex flex-col gap-2 border-l-2 border-l-brand/70 sm:flex-row sm:flex-wrap sm:items-center">
         <span className="flex items-center gap-2 text-[12px] font-semibold text-brand">
@@ -240,8 +244,11 @@ export default function Dashboard({ data, records, navigate, onRepairAll, repair
           )}
           . {sum.rusak > 0 ? `${sum.rusak} unit berstatus rusak memerlukan tindak lanjut perbaikan.` : 'Semua unit dalam kondisi terpasang/standby.'}
         </p>
-        <button onClick={() => navigate('inspeksi')} className="btn-primary ml-auto !py-1.5 !text-[12px]">
-          <IconClipboard size={13} /> Mulai Inspeksi
+        <button onClick={() => navigate('inspeksi-bulanan')} className="btn-ghost ml-auto !py-1.5 !text-[12px]">
+          <IconCalendar size={13} /> Cek Inspeksi Bulanan
+        </button>
+        <button onClick={() => navigate('inspeksi')} className="btn-primary !py-1.5 !text-[12px]">
+          <IconClipboard size={13} /> Mulai Cek Fisik
         </button>
       </div>
 

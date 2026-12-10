@@ -5,6 +5,7 @@ import Dashboard from './pages/Dashboard'
    unduhan pertama lebih kecil, halaman lain diambil saat tab-nya dibuka dan
    setelah itu tersimpan di cache service worker (tetap bisa offline). */
 const Inspection = lazy(() => import('./pages/Inspection'))
+const InspeksiBulanan = lazy(() => import('./pages/InspeksiBulanan'))
 const History = lazy(() => import('./pages/History'))
 const Service = lazy(() => import('./pages/Service'))
 const Settings = lazy(() => import('./pages/Settings'))
@@ -289,6 +290,17 @@ export default function App() {
             onSubmitted={handleSubmitted}
             navigate={navigate}
             initial={params}
+          />
+        )
+      case 'inspeksi-bulanan':
+        /* ronde 24: alur inspeksi BULANAN (Field Support) dipisah dari cek fisik
+           tahunan (Workshop). Tab Service Engine tidak berubah. */
+        return (
+          <InspeksiBulanan
+            units={[...(data.mesin || []), ...(data.irrigator || [])]}
+            masterSiap={!!(data.mesin || []).length}
+            notify={notify}
+            bukaFormAwal={params?.kode || ''}
           />
         )
       case 'riwayat':

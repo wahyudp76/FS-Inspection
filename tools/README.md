@@ -174,3 +174,18 @@ Agar tab “Ditunda” mulai dari nol, kosongkan `data2/tmp_svc/` lalu salin ula
 sebelum menjalankan. `svcquality.mjs` memakai angka acuan dari
 `audit-shots/dataquality.json`, jadi jalankan `dataquality.mjs` lebih dulu setiap
 kali data uji berubah.
+
+## inscheck — modul Inspeksi Bulanan (ronde 24)
+
+```bash
+# mock menyertakan sheet “Inspeksi Bulanan” bila SVC_DIR berisi Inspeksi_Bulanan.csv
+MASTER=1 TESTHOOK=1 DATA_DIR=data MASTER_DIR=data SVC_DIR=data2/tmp_svc \
+  DI_CSV=data/Data_Inspeksi.csv node tools/mockapi.mjs
+VITE_APPS_SCRIPT_URL=http://127.0.0.1:8111/exec npx vite --port 5199 --host 0.0.0.0
+BASE=http://127.0.0.1:5199 EP=http://127.0.0.1:8111/exec node tools/inscheck.mjs
+```
+
+27 pemeriksaan: menu terpisah (Cek Fisik / Cek Inspeksi / Service Engine), blok
+“Dua alur pengecekan” di Dashboard, formulir **40 item** (FS.01 Pompa Sumur) dan
+**53 item** (FS.02 Engine + Pompa Lebung), penyimpanan N/T ke sheet, riwayat,
+filter “Belum”, tampilan HP (dialog dalam viewport, tombol ≥44 px), nol error JS.

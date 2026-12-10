@@ -11,7 +11,7 @@
  *
  * Pakai:
  *   BASE=http://127.0.0.1:5199 EP=http://127.0.0.1:8111/exec node tools/buttonaudit.mjs
- *   MODE=desktop|mobile|both (default both) · ROUTES=dashboard,inspeksi,...
+ *   MODE=desktop|mobile|both (default both) · ROUTES=dashboard,inspeksi,inspeksi-bulanan,...
  */
 import { createRequire } from 'node:module'
 import { writeFileSync, mkdirSync } from 'node:fs'
@@ -22,7 +22,7 @@ const { chromium } = require_('playwright-core')
 const BASE = process.env.BASE || 'http://127.0.0.1:5199'
 const EP = process.env.EP || 'http://127.0.0.1:8111/exec'
 const MODE = process.env.MODE || 'both'
-const ROUTES = (process.env.ROUTES || 'dashboard,inspeksi,riwayat,service,pengaturan').split(',')
+const ROUTES = (process.env.ROUTES || 'dashboard,inspeksi,inspeksi-bulanan,riwayat,service,pengaturan').split(',')
 /* ronde 22: tab “Inspeksi & Unit” punya dua mode. Keduanya diaudit terpisah supaya
    tombol milik mode yang tidak aktif tidak dilaporkan “tidak bereaksi”. */
 const MODE_TAB = process.env.TAB_MODE || ''

@@ -24,7 +24,7 @@
 /* ====================== KONFIGURASI ====================== */
 var SPREADSHEET_ID = '1mhXxr7cfdnS-A_gJ6E4aixGRSzINdGP94orr-2lL45o'; // Update ZPAS637 (tujuan)
 var SHEET_NAME = 'Data Inspeksi';
-var SCRIPT_VERSION = '1.10.0'; // naikkan setiap kali kode berubah besar
+var SCRIPT_VERSION = '1.11.0'; // naikkan setiap kali kode berubah besar
 /* 1.9.21 — fitur Tukar Unit (1.9.20) DIBATALKAN atas permintaan pemilik sheet:
      aksi "swapread"/"swapunit" dan sheet "Riwayat Tukar" tidak dipakai lagi.
    1.9.14 — HM boleh turun (meter diganti): catatan service tetap diterima. */
@@ -60,6 +60,21 @@ var SERVICE = {
   tundaMaksHari: 120,
   headers: ['Posisi', 'No', 'Tanggal', 'Month', 'Bulan Service', 'Minggu Service', 'Kode Mesin', 'HM Service'],
   intervalHm: 250
+};
+
+/* ------------------------------------------------------------------ *
+ * INSPEKSI BULANAN (tim Mekanik Field Support)
+ * Formulir F/NS/PLT/FM/FS.01 (Pompa Sumur, 40 item) & FS.02 (Engine +
+ * Pompa Lebung, 44+9 item). Kondisi per item ditulis N/T. Berbeda dari
+ * "Cek Fisik" tahunan tim Workshop yang memakai A/B/C (tb_mesin).
+ * ------------------------------------------------------------------ */
+var INSP = {
+  sheet: 'Inspeksi Bulanan', // tb_inspeksi (baru, dibuat otomatis)
+  headers: [
+    'ID', 'Tanggal', 'Bulan', 'Minggu', 'Posisi', 'Kode Unit', 'Pompa', 'Template',
+    'N', 'T', 'Total Item', 'Persen Normal', 'Item Tidak Normal',
+    'Petugas', 'Foreman/Ka.Sie FS', 'Keterangan', 'Dicatat'
+  ]
 };
 
 /* Tanggal default untuk inspeksi awal hasil tarikan master */
@@ -176,6 +191,12 @@ function doPost(e) {
     }
     if (action === 'svcrecord') {
       return json_({ ok: true, result: serviceRecord_(body.payload || {}) });
+    }
+    if (action === 'insread') {
+      return json_({ ok: true, result: inspeksiBulananRead_(), version: SCRIPT_VERSION });
+    }
+    if (action === 'insrecord') {
+      return json_({ ok: true, result: inspeksiBulananRecord_(body.payload || {}), version: SCRIPT_VERSION });
     }
     if (action === 'svcdefer') {
       return json_({ ok: true, result: serviceDefer_(body.payload || {}) });
@@ -1038,6 +1059,105 @@ function serviceInfo_() {
    Web membaca kembali lewat `svcread` (tundaHeader/tundaRows) dan menyaring
    baris yang tanggal tundanya sudah lewat — riwayat lama tetap tersimpan
    sebagai jejak audit. */
+
+/* =================== INSPEKSI BULANAN (Field Support) =================== */
+
+function inspeksiSheet_() {
+  var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  var sh = ss.getSheetByName(INSP.sheet);
+  var header = INSP.headers;
+  if (!sh) {
+    sh = ss.insertSheet(INSP.sheet);
+  }
+  if (sh.getLastRow() === 0) {
+    sh.getRange(1, 1, 1, header.length).setValues([header])
+      .setFontWeight('bold').setBackground('#0b3d5c').setFontColor('#ffffff');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+/** Baca semua baris inspeksi bulanan (header + baris mentah) untuk web. */
+function inspeksiBulananRead_() {
+  var out = { ts: new Date().toISOString() };
+  try {
+    var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    var sh = ss.getSheetByName(INSP.sheet);
+    if (!sh || sh.getLastRow() < 2) {
+      out.header = INSP.headers;
+      out.rows = [];
+      return out;
+    }
+    var lebar = Math.max(sh.getLastColumn(), INSP.headers.length);
+    out.header = sh.getRange(1, 1, 1, lebar).getValues()[0];
+    var n = sh.getLastRow() - 1;
+    out.rows = isoRow_(sh.getRange(2, 1, n, lebar).getValues());
+  } catch (err) {
+    out.header = INSP.headers;
+    out.rows = [];
+    out.error = String(err && err.message ? err.message : err);
+  }
+  return out;
+}
+
+/** Catat satu inspeksi bulanan.
+ *  payload: { kode, pompa, template, tanggal, kondisi {item:'N'|'T'},
+ *             petugas, pemeriksa, keterangan, posisi } */
+function inspeksiBulananRecord_(p) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    var kode = String(p.kode || '').trim().toUpperCase();
+    if (!kode) throw new Error('Kode unit wajib diisi.');
+    var tgl = parseTanggal_(p.tanggal);
+    if (!tgl) throw new Error('Tanggal inspeksi tidak valid.');
+    var iso = Utilities.formatDate(tgl, 'Asia/Jakarta', 'yyyy-MM-dd');
+    var petugas = String(p.petugas || '').trim();
+    if (!petugas) throw new Error('Nama petugas (mekanik) wajib diisi.');
+
+    var kondisi = p.kondisi || {};
+    var daftar = Object.keys(kondisi);
+    if (!daftar.length) throw new Error('Belum ada item yang dinilai.');
+
+    var n = 0;
+    var t = 0;
+    var tidakNormal = [];
+    for (var i = 0; i < daftar.length; i++) {
+      var item = daftar[i];
+      var v = String(kondisi[item] || '').trim().toUpperCase();
+      if (v === 'N') n++;
+      else if (v === 'T') { t++; tidakNormal.push(item); }
+    }
+    if (n + t === 0) throw new Error('Isi minimal satu item dengan N atau T.');
+
+    var sh = inspeksiSheet_();
+    var baris = sh.getLastRow() + 1;
+    var total = n + t;
+    var persen = total ? Math.round((n / total) * 100) : 0;
+    var bulanNama = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli',
+      'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    var bulan = bulanNama[Number(Utilities.formatDate(tgl, 'Asia/Jakarta', 'M')) - 1] + ' ' +
+      Utilities.formatDate(tgl, 'Asia/Jakarta', 'yyyy');
+    var minggu = Math.ceil(Number(Utilities.formatDate(tgl, 'Asia/Jakarta', 'd')) / 7);
+    var id = 'INS-' + kode + '-' + iso + '-' + (new Date().getTime() % 100000);
+
+    sh.getRange(baris, 1, 1, INSP.headers.length).setValues([[
+      id, iso, bulan, minggu,
+      String(p.posisi || '').trim().toUpperCase(), kode,
+      String(p.pompa || '').trim(), String(p.template || '').trim(),
+      n, t, total, persen, tidakNormal.join('; '),
+      petugas, String(p.pemeriksa || '').trim(), String(p.keterangan || '').trim(),
+      new Date().toISOString()
+    ]]);
+    bumpRev_();
+    return {
+      baris: baris, id: id, kode: kode, tanggal: iso, bulan: bulan, minggu: minggu,
+      n: n, t: t, total: total, persen: persen, tidakNormal: tidakNormal
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
 
 function serviceTundaSheet_() {
   var ss = SpreadsheetApp.openById(SPREADSHEET_ID);

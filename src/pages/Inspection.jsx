@@ -37,7 +37,7 @@ export default function Inspection({ data, records, onSubmitted, navigate, initi
     return 'Pilih unit di bawah, lalu isi checklist kondisinya.'
   }, [mode, adaKode])
 
-  const judulKanan = mode === 'form' ? 'Mode: Catat Inspeksi' : 'Mode: Data Unit'
+  const judulKanan = mode === 'form' ? 'Cek fisik · catat' : 'Cek fisik · data unit'
 
   return (
     <div className="space-y-4">
@@ -49,8 +49,8 @@ export default function Inspection({ data, records, onSubmitted, navigate, initi
               value={mode}
               onChange={ganti}
               options={[
-                { value: 'data', label: 'Data Unit' },
-                { value: 'form', label: 'Catat Inspeksi' },
+                { value: 'data', label: 'Cek Fisik: Data Unit' },
+                { value: 'form', label: 'Catat Cek Fisik' },
               ]}
             />
           </div>

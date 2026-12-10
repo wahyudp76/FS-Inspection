@@ -36,6 +36,8 @@ if (process.env.MASTER === '1') {
   }
   muatSvc('Monitor Kasie FS', 'Monitor_Kasie_FS.csv')
   muatSvc('Data Service Engine', 'Data_Service_Engine.csv')
+  /* inspeksi bulanan (tb_inspeksi) — opsional, untuk uji fitur Field Support */
+  muatSvc('Inspeksi Bulanan', 'Inspeksi_Bulanan.csv')
   /* muat ulang seluruh sheet dari CSV — dipakai hook /__reset supaya uji yang
      mengubah sel tidak mewariskan mutasinya ke uji berikutnya */
   ctx.__muatUlangData = () => {
@@ -45,7 +47,10 @@ if (process.env.MASTER === '1') {
     const svc2 = env.ss.getSheetByName('Data Service Engine')
     if (svc1) { svc1.grid = parseCSV(fs.readFileSync(path.join(SVC_DIR, 'Monitor_Kasie_FS.csv'), 'utf8')).filter((r) => r.some((v) => v !== '')) }
     if (svc2) { svc2.grid = parseCSV(fs.readFileSync(path.join(SVC_DIR, 'Data_Service_Engine.csv'), 'utf8')).filter((r) => r.some((v) => v !== '')) }
-    return { sheet: ['Mesin', 'Irrigator', 'Monitor Kasie FS', 'Data Service Engine'] }
+    const ins = env.ss.getSheetByName('Inspeksi Bulanan')
+    const pIns = path.join(SVC_DIR, 'Inspeksi_Bulanan.csv')
+    if (ins && fs.existsSync(pIns)) { ins.grid = parseCSV(fs.readFileSync(pIns, 'utf8')).filter((r) => r.some((v) => v !== '')) }
+    return { sheet: ['Mesin', 'Irrigator', 'Monitor Kasie FS', 'Data Service Engine', 'Inspeksi Bulanan'] }
   }
   ctx.__mesinSheet = mesin
   ctx.__irrigatorSheet = irrigator

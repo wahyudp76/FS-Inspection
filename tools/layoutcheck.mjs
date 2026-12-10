@@ -1,7 +1,7 @@
 /** layoutcheck.mjs — ukur ruang kosong & tumpang-tindih grafik vs kartunya. */
 import { chromium } from 'playwright-core'
 const APP = (process.env.BASE || 'http://127.0.0.1:5199').replace(/\/$/, '') + '/'
-const RUTE = (process.env.ROUTES || 'dashboard,riwayat,service,inspeksi').split(',')
+const RUTE = (process.env.ROUTES || 'dashboard,riwayat,service,inspeksi,inspeksi-bulanan').split(',')
 const b = await chromium.launch()
 const page = await b.newPage({ viewport: { width: 1440, height: 1000 } })
 /* tab “Inspeksi & Unit” punya dua mode; ukur keduanya */

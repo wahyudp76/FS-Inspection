@@ -73,7 +73,9 @@ const jalankan = async () => {
 
   /* ronde 22: “Inspeksi” & “Data Unit” jadi satu tab dengan dua mode.
      Uji ini butuh mode formulir (pemilih unit + checklist). */
-  const modeForm = page.locator('button:has-text("Catat Inspeksi"):visible').first()
+  /* ronde 24: label mode diganti “Catat Cek Fisik” (cek fisik tahunan Workshop);
+     “Catat Inspeksi” tetap diterima agar uji ini tidak rapuh terhadap label. */
+  const modeForm = page.locator('button:has-text("Catat Cek Fisik"):visible, button:has-text("Catat Inspeksi"):visible').first()
   if (await modeForm.count()) {
     await modeForm.click()
     await page.waitForTimeout(1200)

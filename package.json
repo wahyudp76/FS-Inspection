@@ -1,7 +1,7 @@
 {
   "name": "fs-inspection",
   "private": true,
-  "version": "1.9.31",
+  "version": "1.10.0",
   "type": "module",
   "description": "Dashboard Inspeksi Berkala Unit Mesin & Irrigator + monitoring service engine",
   "scripts": {
@@ -21,6 +21,7 @@
     "test:sync": "node tools/refreshtest.mjs && node tools/synctest.mjs && node tools/mastertest.mjs && node tools/synctest.mjs",
     "test:tampilan": "node tools/mobilecheck.mjs && node tools/desktopcheck.mjs && node tools/themetest.mjs && node tools/layoutcheck.mjs",
     "test:delay": "node tools/delaycheck.mjs",
+    "test:inspeksi": "node tools/inscheck.mjs",
     "test:semua": "node tools/runall.mjs",
     "test:audit": "node tools/runall.mjs"
   },
