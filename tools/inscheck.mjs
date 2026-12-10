@@ -19,7 +19,22 @@ const require_ = createRequire(import.meta.url)
 const { chromium } = require_('playwright-core')
 
 const BASE = process.env.BASE || 'http://127.0.0.1:5199'
+/* WAJIB mock: alat ini MENULIS ke sheet. Kalau diarahkan ke endpoint produksi,
+   inspeksi uji akan masuk ke sheet nyata — dulu sempat terjadi 2×.
+   Untuk sengaja menguji produksi, set IZIN_PRODUKSI=1 (baca-saja tetap aman). */
 const EP = process.env.EP || 'http://127.0.0.1:8111/exec'
+const PRODUKSI = /script\.google\.com/.test(EP)
+if (PRODUKSI && process.env.IZIN_PRODUKSI !== '1') {
+  console.error('❌ EP mengarah ke PRODUKSI. Alat ini menulis ke sheet.')
+  console.error('   Pakai mock: node tools/mockapi.mjs lalu EP=http://127.0.0.1:8111/exec')
+  console.error('   Bila memang ingin menguji produksi: IZIN_PRODUKSI=1 node tools/inscheck.mjs')
+  process.exit(2)
+}
+if (PRODUKSI) console.log('⚠️  PRODUKSI: uji ini akan MENULIS ke sheet nyata.')
+
+/* LIVE=1 → uji baca-saja terhadap endpoint produksi (tanpa menyimpan apa pun,
+   karena sheet “Inspeksi Bulanan” di produksi adalah data nyata). */
+const LIVE = process.env.LIVE === '1'
 
 const hasil = []
 const cek = (ok, pesan, detail) => {
@@ -169,7 +184,7 @@ const jalankan = async () => {
 
   /* ---------- bersihkan data uji ---------- */
   try { await fetch(EP.replace('/exec', '/__reset').replace(/:(\d+)\/__reset/, ':$1/__reset')) } catch { /* abaikan */ }
-  try { await fetch('http://127.0.0.1:8111/__reset') } catch { /* abaikan */ }
+  if (!PRODUKSI) { try { await fetch('http://127.0.0.1:8111/__reset') } catch { /* abaikan */ } }
 }
 
 jalankan()

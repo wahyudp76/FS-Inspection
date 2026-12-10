@@ -8,7 +8,8 @@ import {
 } from '../components/icons'
 import { templateUntuk, templateInfo, jumlahItem, kondisiMeta } from '../lib/checklist'
 import {
-  fetchInspeksiData, readInspeksiCache, catatInspeksi, ringkasInspeksi, ringkasPerUnit,
+  fetchInspeksiData, readInspeksiCache, catatInspeksi, ringkasInspeksi,
+  daftarCakupan, unitBelumInspeksi,
 } from '../lib/inspeksi'
 import { hariIniIso } from '../lib/service'
 import InspeksiForm from './InspeksiForm'
@@ -97,7 +98,8 @@ export default function InspeksiBulanan({ units = [], masterSiap = true, notify,
   )
 
   const ringkas = useMemo(() => ringkasInspeksi(unitPompa, baris, bulanAktif), [unitPompa, baris, bulanAktif])
-  const perUnit = useMemo(() => ringkasPerUnit(unitPompa, baris, bulanAktif), [unitPompa, baris, bulanAktif])
+  /* daftar cakupan = SEMUA unit master (yang belum diinspeksi tetap tampil) */
+  const perUnit = useMemo(() => daftarCakupan(unitPompa, baris, bulanAktif), [unitPompa, baris, bulanAktif])
 
   const divisi = useMemo(() => [...new Set(unitPompa.map((u) => u.posisi).filter(Boolean))].sort(), [unitPompa])
 
@@ -112,6 +114,8 @@ export default function InspeksiBulanan({ units = [], masterSiap = true, notify,
   }, [perUnit, cari, filterDivisi, filterJenis])
 
   const unitBelum = useMemo(() => perUnit.filter((x) => !x.sudahBulanIni), [perUnit])
+  /* jumlah unit yang belum diinspeksi bulan ini (dari master, bukan dari riwayat) */
+  const jmlBelum = useMemo(() => unitBelumInspeksi(unitPompa, baris, bulanAktif).length, [unitPompa, baris, bulanAktif])
 
   /* baris riwayat (semua inspeksi) dengan filter pencarian yang sama */
   const riwayat = useMemo(() => {
@@ -161,7 +165,7 @@ export default function InspeksiBulanan({ units = [], masterSiap = true, notify,
     { id: 'semua', label: 'Semua' },
     { id: 'sumur', label: 'Pompa Sumur' },
     { id: 'lebung', label: 'Pompa Lebung' },
-    { id: 'belum', label: `Belum (${unitBelum.length})` },
+    { id: 'belum', label: `Belum (${jmlBelum})` },
   ]
 
   return (

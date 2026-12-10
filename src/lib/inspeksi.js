@@ -21,6 +21,48 @@ export const headerInspeksi = [
   'Petugas', 'Foreman/Ka.Sie FS', 'Keterangan', 'Dicatat',
 ]
 
+/* Kolom “Tanggal” di sheet bertipe DATE, sehingga Apps Script mengirim objek
+   Date (JSON → "2026-12-09T17:00:00.000Z"). String JSON itu dipotong 10 huruf
+   menghasilkan tanggal yang SALAH (mundur 1 hari karena zona waktu), dan kolom
+   “Bulan” bisa ikut berupa objek waktu. Semua bentuk dinormalkan di sini. */
+const teksTanggal = (v) => {
+  if (v == null || v === '') return ''
+  if (v instanceof Date && !Number.isNaN(v.getTime())) {
+    /* geser ke WIB (UTC+7) lalu ambil bagian tanggalnya */
+    const wib = new Date(v.getTime() + 7 * 3600 * 1000)
+    return wib.toISOString().slice(0, 10)
+  }
+  const s = String(v).trim()
+  /* ISO lengkap: pakai komponen UTC + 7 jam (data sheet selalu WIB) */
+  const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/)
+  if (iso) {
+    const t = Date.UTC(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]), Number(iso[4]), Number(iso[5]))
+    return new Date(t + 7 * 3600 * 1000).toISOString().slice(0, 10)
+  }
+  /* "yyyy-MM-dd" atau "dd/MM/yyyy" atau "d MMM yyyy" */
+  const polos = s.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  if (polos) return `${polos[1]}-${polos[2]}-${polos[3]}`
+  const dmy = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/)
+  if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`
+  const d = new Date(s)
+  if (!Number.isNaN(d.getTime())) return new Date(d.getTime() + 7 * 3600 * 1000).toISOString().slice(0, 10)
+  return s.slice(0, 10)
+}
+
+const BULAN_NAMA = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
+
+/* “Bulan” harus "Desember 2026". Bila sheet mengirim objek waktu / ISO / teks
+   tanggal, ambil bulan dari tanggal tersebut. */
+const teksBulan = (v, tanggalIso = '') => {
+  const s = v == null ? '' : String(v).trim()
+  if (/[A-Za-z]{3,}\s+\d{4}$/.test(s)) return s
+  const dasar = teksTanggal(v) || tanggalIso
+  const m = String(dasar).match(/^(\d{4})-(\d{2})/)
+  if (!m) return s
+  const n = Number(m[2])
+  return `${BULAN_NAMA[n - 1] || ''} ${m[1]}`.trim()
+}
+
 const nomor = (v) => {
   const n = Number(String(v == null ? '' : v).replace(',', '.'))
   return Number.isFinite(n) ? n : 0
@@ -42,10 +84,12 @@ export function parseInspeksi(header = headerInspeksi, rows = []) {
   const ambil = (row, i) => (i >= 0 && row[i] != null ? row[i] : '')
   return rows
     .filter((row) => Array.isArray(row) && String(ambil(row, c.kode)).trim())
-    .map((row) => ({
+    .map((row) => {
+      const tanggal = teksTanggal(ambil(row, c.tanggal))
+      return {
       id: String(ambil(row, c.id) || ''),
-      tanggal: String(ambil(row, c.tanggal) || '').slice(0, 10),
-      bulan: String(ambil(row, c.bulan) || ''),
+      tanggal,
+      bulan: teksBulan(ambil(row, c.bulan), tanggal),
       minggu: nomor(ambil(row, c.minggu)),
       posisi: String(ambil(row, c.posisi) || ''),
       kode: String(ambil(row, c.kode) || '').trim().toUpperCase(),
@@ -61,7 +105,8 @@ export function parseInspeksi(header = headerInspeksi, rows = []) {
       pemeriksa: String(ambil(row, c.pemeriksa) || ''),
       keterangan: String(ambil(row, c.keterangan) || ''),
       dicatat: String(ambil(row, c.dicatat) || ''),
-    }))
+      }
+    })
     .sort((a, b) => (a.tanggal < b.tanggal ? 1 : a.tanggal > b.tanggal ? -1 : 0))
 }
 
@@ -178,11 +223,65 @@ export function ringkasPerUnit(units = [], rows = [], bulanAktif = '') {
   return daftar
 }
 
+/** Daftar unit MASTER yang belum punya inspeksi pada bulan aktif.
+ *  Penting untuk kondisi sheet masih kosong (awal pemakaian): `ringkasPerUnit`
+ *  hanya memuat unit yang sudah pernah diinspeksi, sehingga “belum” dulu
+ *  dilaporkan 0 padahal semua unit belum diperiksa. */
+export function unitBelumInspeksi(units = [], rows = [], bulanAktif = '') {
+  const sudah = new Set(rows.filter((r) => r.bulan === bulanAktif).map((r) => r.kode))
+  const peta = new Map()
+  for (const r of rows) if (!peta.has(r.kode) || r.tanggal > peta.get(r.kode).tanggal) peta.set(r.kode, r)
+  return units
+    .filter((u) => u && u.kode && !sudah.has(String(u.kode).toUpperCase()))
+    .map((u) => {
+      const ter = peta.get(String(u.kode).toUpperCase())
+      return {
+        kode: String(u.kode).toUpperCase(),
+        posisi: u.posisi || u.wilayah || '',
+        pompa: u.pompa || '',
+        spec: u.jenis || u.spec || '',
+        template: u.template || templateUntuk(u),
+        jumlahInspeksi: ter ? 1 : 0,
+        tanggalTerakhir: ter ? ter.tanggal : '',
+        sudahBulanIni: false,
+        tBulanIni: 0,
+      }
+    })
+}
+
+/** Gabungan master + riwayat: semua unit tampil, yang belum diinspeksi diberi tanda. */
+export function daftarCakupan(units = [], rows = [], bulanAktif = '') {
+  const sudah = ringkasPerUnit(units, rows, bulanAktif)
+  const peta = new Map(sudah.map((x) => [x.kode, x]))
+  return units.map((u) => {
+    const kode = String(u.kode || '').toUpperCase()
+    return (
+      peta.get(kode) || {
+        kode,
+        posisi: u.posisi || u.wilayah || '',
+        pompa: u.pompa || '',
+        spec: u.jenis || u.spec || '',
+        template: u.template || templateUntuk(u),
+        jumlahInspeksi: 0,
+        tanggalTerakhir: '',
+        petugasTerakhir: '',
+        tTerakhir: 0,
+        tBulanIni: 0,
+        sudahBulanIni: false,
+        persenTerakhir: 0,
+        tidakNormalTerakhir: [],
+      }
+    )
+  })
+}
+
 /** Ringkasan dashboard: cakupan bulan, temuan, divisi, template, tren. */
 export function ringkasInspeksi(units = [], rows = [], bulanAktif = '') {
   const perUnit = ringkasPerUnit(units, rows, bulanAktif)
   const sudah = perUnit.filter((x) => x.sudahBulanIni)
-  const belum = perUnit.filter((x) => !x.sudahBulanIni)
+  /* “belum” dihitung dari MASTER, bukan dari riwayat — sheet kosong berarti
+     seluruh unit belum diinspeksi, bukan nol. */
+  const belum = unitBelumInspeksi(units, rows, bulanAktif)
   const temuanBulanIni = rows.filter((r) => r.bulan === bulanAktif).reduce((a, r) => a + r.t, 0)
   const totalItemBulanIni = rows.filter((r) => r.bulan === bulanAktif).reduce((a, r) => a + r.total, 0)
 
