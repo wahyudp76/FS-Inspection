@@ -99,6 +99,7 @@ export const SERVICE_SHEET = {
   logSheet: 'Monitor Kasie FS',
   evalTable: 'tb_service1',
   logTable: 'tb_service2',
+  /* gid terverifikasi 2026-12-10 dari metadata sheet: Monitor Kasie FS = 2096329957 */
   url: 'https://docs.google.com/spreadsheets/d/1mhXxr7cfdnS-A_gJ6E4aixGRSzINdGP94orr-2lL45o/edit#gid=2096329957',
 }
 

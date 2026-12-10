@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { Card, CardHeader, Toast } from '../components/ui'
-import { getEndpoint, setEndpoint, isConfigured, getAutoSyncMaster, setAutoSyncMaster, TARGET_SHEET, SOURCE_SHEET } from '../lib/config'
+import { getEndpoint, setEndpoint, isConfigured, getAutoSyncMaster, setAutoSyncMaster, TARGET_SHEET, SOURCE_SHEET, SERVICE_SHEET } from '../lib/config'
 import { ping, pendingCount, backfillMaster, auditData, repairData, serviceRepair, syncMaster } from '../lib/api'
 import { IconSheet, IconExternal, IconCheck, IconAlert, IconRefresh, IconCloud, IconShield, IconSpark, IconEngine, IconWrench, IconChevron } from '../components/icons'
 import { TAHAP_SYNC } from '../lib/sync'
@@ -202,13 +202,14 @@ export default function Settings({ onRepairAll, repairing = false, onSync, recor
           )}
 
           {/* dua spreadsheet sebagai baris tautan, bukan dua kartu penuh */}
-          <div className="grid gap-1 rounded-xl border border-slate-900/[0.07] bg-slate-900/[0.02] p-1 sm:grid-cols-2">
+          <div className="grid gap-1 rounded-xl border border-slate-900/[0.07] bg-slate-900/[0.02] p-1 sm:grid-cols-3">
             {[
-              { label: 'Tulis inspeksi', nama: 'Update ZPAS637', sheet: 'Data Inspeksi', href: TARGET_SHEET.url },
+              { label: 'Cek fisik & inspeksi', nama: 'Update ZPAS637', sheet: 'Data Inspeksi · Inspeksi Bulanan', href: TARGET_SHEET.url },
+              { label: 'Service Engine', nama: 'Update ZPAS637', sheet: 'Data Service Engine · Monitor Kasie FS', href: SERVICE_SHEET.url },
               { label: 'Master aset', nama: 'Draft Dashboard', sheet: 'Mesin · Irrigator', href: SOURCE_SHEET.url },
             ].map((s) => (
               <a
-                key={s.nama}
+                key={s.label}
                 href={s.href}
                 target="_blank"
                 rel="noreferrer"
