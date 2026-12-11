@@ -135,10 +135,17 @@ class Range {
   setFontColor() { return this }
   setFontWeight() { return this }
   setNumberFormat() { return this }
+  /* Apps Script asli punya ini; mock dulu tidak, sehingga uji tahan-gagal
+     melaporkan “setBackgrounds is not a function” (palsu). */
+  setBackgrounds(v) { this.backgrounds = v; return this }
+  setFontColors(v) { this.fontColors = v; return this }
+  setBackground(v) { this.background = v; return this }
+  setFontColor(v) { this.fontColor = v; return this }
+  setFontSize() { return this }
   setFontSize() { return this }
 }
 
-class Sheet {
+export class Sheet {
   constructor(name, grid = [], locale = 'id_ID') {
     this.name = name
     this.grid = grid.map((r) => [...r])
@@ -228,7 +235,9 @@ class SheetStub {
   constructor() { this.deletes = 0 }
 }
 
-export function makeEnv({ extraSheets = {}, locale = process.env.SHEET_LOCALE || 'id_ID' } = {}) {
+/* `galatSetNumberFormat` = uji kasus nyata Google: “Anda tidak dapat menetapkan
+   format nomor sel di kolom yang sedang diketik.” Dipakai tools/syncmastertest.mjs. */
+export function makeEnv({ extraSheets = {}, locale = process.env.SHEET_LOCALE || 'id_ID', galatSetNumberFormat = null } = {}) {
   const rows = parseCSV(fs.readFileSync(DATA, 'utf8')).filter((r) => r.some((v) => v !== ''))
   const main = new Sheet('Data Inspeksi', rows, locale)
   const sheets = { 'Data Inspeksi': main, ...extraSheets }
@@ -325,6 +334,14 @@ export function makeEnv({ extraSheets = {}, locale = process.env.SHEET_LOCALE ||
       }
       return api
     },
+  }
+
+  if (galatSetNumberFormat) {
+    const asli = Range.prototype.setNumberFormat
+    Range.prototype.setNumberFormat = function () {
+      Range.prototype.setNumberFormat = asli
+      throw new Error(galatSetNumberFormat)
+    }
   }
 
   const sandbox = {

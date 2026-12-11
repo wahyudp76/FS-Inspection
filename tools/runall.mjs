@@ -30,6 +30,7 @@ const SUITE = [
   ['inscheck', 300, {}],
   ['istilahcheck', 180, {}],
   ['syncfail', 180, {}],
+  ['syncmastertest', 120, {}],
   ['svcquality', 240, {}],
   ['svcdeep', 240, {}],
   ['svckpi', 420, {}],

@@ -24,7 +24,7 @@
 /* ====================== KONFIGURASI ====================== */
 var SPREADSHEET_ID = '1mhXxr7cfdnS-A_gJ6E4aixGRSzINdGP94orr-2lL45o'; // Update ZPAS637 (tujuan)
 var SHEET_NAME = 'Data Inspeksi';
-var SCRIPT_VERSION = '1.11.1'; // naikkan setiap kali kode berubah besar
+var SCRIPT_VERSION = '1.12.0'; // naikkan setiap kali kode berubah besar
 /* 1.9.21 — fitur Tukar Unit (1.9.20) DIBATALKAN atas permintaan pemilik sheet:
      aksi "swapread"/"swapunit" dan sheet "Riwayat Tukar" tidak dipakai lagi.
    1.9.14 — HM boleh turun (meter diganti): catatan service tetap diterima. */
@@ -182,7 +182,19 @@ function doPost(e) {
       return json_({ ok: true, result: resD });
     }
     if (action === 'syncmaster') {
-      return json_({ ok: true, result: syncLatestToMaster() });
+      /* Laporkan hasil per tahap; kegagalan TAMPILAN tidak boleh membuat web
+         mengira seluruh sinkron gagal. */
+      try {
+        return json_({ ok: true, result: syncLatestToMaster(), version: SCRIPT_VERSION });
+      } catch (eSync) {
+        return json_({
+          ok: false,
+          error: eSync.message,
+          tahap: 'syncLatestToMaster',
+          version: SCRIPT_VERSION,
+          petunjuk: 'Nilai ringkasan tetap tertulis; periksa tab Mesin/Irrigator pada spreadsheet master.'
+        });
+      }
     }
     if (action === 'backfill') {
       return json_({ ok: true, result: backfillDariMaster((body.payload || {}).tanggal) });
@@ -1631,27 +1643,57 @@ function syncLatestToMaster() {
     }
 
     if (out.length) {
-      sh.getRange(2, sumStart, out.length, sumCount).setValues(out);
-      /* warna kolom KONDISI + format tanggal */
-      var kondisiPos = existingIdx[3] - sumStart + 1;
-      var tglPos = existingIdx[0] - sumStart + 1;
-      var skorPos = existingIdx[2] - sumStart + 1;
-      var kondisiVals = sh.getRange(2, sumStart + kondisiPos - 1, out.length, 1).getValues();
-      for (var q = 0; q < kondisiVals.length; q++) {
-        var cell = sh.getRange(2 + q, sumStart + kondisiPos - 1);
-        var v = String(kondisiVals[q][0] || '');
-        if (v === 'Baik') cell.setBackground('#d9ead3').setFontColor('#1e4620');
-        else if (v === 'Perlu Perhatian') cell.setBackground('#fce8b2').setFontColor('#6b4c00');
-        else if (v === 'Kritis') cell.setBackground('#f4c7c3').setFontColor('#7a1f1f');
-        else cell.setBackground(null).setFontColor(null);
+      /* ---- NILAI lebih penting daripada tampilan ----
+         Dulu blok ini satu tarikan: bila Google menolak salah satu langkah
+         SETELAH nilai tertulis (mis. “tidak dapat menetapkan format nomor sel di
+         kolom yang sedang diketik”), aksi melempar error sehingga web melaporkan
+         “sync gagal” padahal datanya sudah masuk. Sekarang tiap langkah dicoba
+         sendiri-sendiri; yang gagal dicatat, bukan dijadikan error. */
+      var catatanFormat = [];
+      try {
+        sh.getRange(2, sumStart, out.length, sumCount).setValues(out);
+      } catch (eTulis) {
+        hasil.push(tipe + ': GAGAL menulis nilai ringkasan — ' + eTulis.message);
+        continue;
       }
-      sh.getRange(2, sumStart + skorPos - 1, out.length, 1).setNumberFormat('0.0');
-      if (terisi) sh.getRange(2, sumStart, out.length, sumCount).setFontSize(10);
-      /* warna sel saja TIDAK cukup: aturan format bersyarat sheet menang atasnya */
-      var warnaTerpasang = pasangWarnaKondisi_(sh, existingIdx[3]);
-      if (!warnaTerpasang) {
-        hasil.push(tipe + ': warna KONDISI memakai warna sel saja ' +
-          '(aturan format bersyarat tidak bisa dipasang — cek izin & versi Apps Script)');
+      var kondisiPos = existingIdx[3] - sumStart + 1;
+      var skorPos = existingIdx[2] - sumStart + 1;
+
+      /* 1. format angka kolom SKOR */
+      try {
+        sh.getRange(2, sumStart + skorPos - 1, out.length, 1).setNumberFormat('0.0');
+      } catch (e1) {
+        catatanFormat.push('format SKOR dilewati (' + e1.message + ')');
+      }
+      /* 2. ukuran font */
+      if (terisi) {
+        try { sh.getRange(2, sumStart, out.length, sumCount).setFontSize(10); }
+        catch (e2) { catatanFormat.push('ukuran font dilewati'); }
+      }
+      /* 3. warna sel KONDISI — satu panggilan untuk seluruh kolom, bukan per sel */
+      try {
+        var kondisiVals = sh.getRange(2, sumStart + kondisiPos - 1, out.length, 1).getValues();
+        var latar = [], teks = [];
+        for (var q = 0; q < kondisiVals.length; q++) {
+          var vk = String(kondisiVals[q][0] || '');
+          var warna = WARNA_KONDISI_SEL[vk] || null;
+          latar.push([warna ? warna.bg : null]);
+          teks.push([warna ? warna.fg : null]);
+        }
+        var rngKondisi = sh.getRange(2, sumStart + kondisiPos - 1, out.length, 1);
+        rngKondisi.setBackgrounds(latar);
+        rngKondisi.setFontColors(teks);
+      } catch (e3) {
+        catatanFormat.push('warna KONDISI dilewati (' + e3.message + ')');
+      }
+      /* 4. aturan format bersyarat (paling sering ditolak Google) */
+      var warnaTerpasang = false;
+      try { warnaTerpasang = pasangWarnaKondisi_(sh, existingIdx[3]); } catch (e4) { warnaTerpasang = false; }
+      if (!warnaTerpasang) catatanFormat.push('aturan warna KONDISI tidak terpasang');
+
+      if (catatanFormat.length) {
+        hasil.push(tipe + ': nilai ringkasan TERSIMPAN, tampilan sebagian dilewati — ' +
+          catatanFormat.join('; '));
       }
     }
 
@@ -1830,6 +1872,13 @@ function aturanKondisiKita_(rule, col) {
  * kita dibuang lebih dulu) dan tidak menghapus aturan milik pengguna.
  * @return {boolean} true bila aturan berhasil dipasang
  */
+/* warna sel biasa per kondisi — dipakai bila aturan bersyarat tidak bisa dipasang */
+var WARNA_KONDISI_SEL = {
+  'Baik': { bg: '#d9ead3', fg: '#1e4620' },
+  'Perlu Perhatian': { bg: '#fce8b2', fg: '#6b4c00' },
+  'Kritis': { bg: '#f4c7c3', fg: '#7a1f1f' }
+};
+
 function pasangWarnaKondisi_(sh, col) {
   if (!sh || !col || col < 1) return false;
   var bikin = SpreadsheetApp.newConditionalFormatRule;

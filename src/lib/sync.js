@@ -127,7 +127,11 @@ export async function syncAll({ onTahap, tulisMaster = false, paksa = tulisMaste
     onTahap?.('tulis', 'mulai')
     try {
       const r = await syncMaster()
-      laporan.tulis = { ok: true, hasil: Array.isArray(r) ? r : [], error: '', dilewati: false }
+      const hasil = Array.isArray(r) ? r : []
+      /* Apps Script 1.12.0+ menulis nilai ringkasan lebih dulu, lalu melaporkan
+         langkah tampilan yang dilewati sebagai CATATAN (“… TERSIMPAN, tampilan
+         sebagian dilewati …”), bukan error. Itu sukses, bukan gagal. */
+      laporan.tulis = { ok: true, hasil, error: '', dilewati: false, catatan: hasil.filter((h) => /TERSIMPAN|dilewati/i.test(String(h))) }
     } catch (e) {
       /* jangan gagalkan seluruh sinkron: tarikan sheet → web tetap berguna */
       laporan.tulis = { ok: false, hasil: [], error: e.message, dilewati: false }

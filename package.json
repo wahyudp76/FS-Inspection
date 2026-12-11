@@ -1,7 +1,7 @@
 {
   "name": "fs-inspection",
   "private": true,
-  "version": "1.11.0",
+  "version": "1.11.1",
   "type": "module",
   "description": "Dashboard Inspeksi Berkala Unit Mesin & Irrigator + monitoring service engine",
   "scripts": {
@@ -26,6 +26,7 @@
     "test:zpas": "node tools/cekzpas.mjs",
     "test:istilah": "node tools/istilahcheck.mjs",
     "test:syncgagal": "node tools/syncfail.mjs",
+    "test:syncmaster": "node tools/syncmastertest.mjs",
     "test:semua": "node tools/runall.mjs",
     "test:audit": "node tools/runall.mjs"
   },

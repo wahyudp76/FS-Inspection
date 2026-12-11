@@ -112,6 +112,7 @@ export default function Settings({ onRepairAll, repairing = false, onSync, recor
       return r.sisa ? `${nf.format(r.sisa)} menunggu` : 'tidak ada antrean'
     }
     if (id === 'tulis' && r.dilewati) return 'manual saja'
+    if (id === 'tulis' && r.ok) return r.catatan?.length ? 'tersimpan · tampilan sebagian' : 'tersimpan'
     if (id === 'master') return r.ok ? `${nf.format(r.unit)} unit` : 'gagal'
     if (id === 'riwayat') return r.ok ? `${nf.format(r.jumlah)} baris` : 'gagal'
     if (id === 'service') return r.ok ? `${nf.format(r.log)} catatan` : 'gagal'
@@ -277,6 +278,16 @@ export default function Settings({ onRepairAll, repairing = false, onSync, recor
                     {infoTahap(t.id) || '—'}
                   </span>
                 </div>
+                {r && r.ok && r.catatan?.length > 0 && (
+                  <div className="mt-1 rounded bg-amber-500/10 px-2 py-1">
+                    {r.catatan.map((c, i) => (
+                      <p key={i} className="text-[10.5px] leading-relaxed text-amber-700">{c}</p>
+                    ))}
+                    <p className="mt-0.5 text-[10.5px] leading-relaxed text-slate-600">
+                      Nilai ringkasan tetap tersimpan. Bila angka sudah tampil benar di sheet, catatan ini aman diabaikan.
+                    </p>
+                  </div>
+                )}
                 {gagal && r.error && (
                   <div className="mt-1 rounded bg-rose-500/10 px-2 py-1">
                     <p className="font-mono text-[10px] leading-relaxed text-rose-600">{r.error}</p>
