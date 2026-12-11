@@ -289,7 +289,7 @@ export default function InspeksiBulanan({ units = [], masterSiap = true, notify,
       ) : tab === 'cakupan' ? (
         <div className="grid gap-3 lg:grid-cols-[1.55fr_1fr]">
           {/* daftar unit */}
-          <Card className="overflow-hidden">
+          <Card className="overflow-hidden" id="daftar-cakupan">
             <CardHeader
               title="Cakupan inspeksi per unit"
               sub={`${daftarUnit.length} unit ditampilkan · ${ringkas.sudah} sudah, ${ringkas.belum} belum bulan ini`}
@@ -493,8 +493,8 @@ export default function InspeksiBulanan({ units = [], masterSiap = true, notify,
           <IconChevron size={12} className="mt-0.5 shrink-0 text-brand" />
           <span>
             <span className="font-semibold text-slate-800">Cek Inspeksi</span> (halaman ini) diisi tim Mekanik Field Support tiap bulan dengan
-            kondisi N/T sesuai formulir FS.01/FS.02. <span className="font-semibold text-slate-800">Cek Fisik</span> tahunan tim Workshop
-            (parameter A/B/C) ada di tab <span className="font-semibold text-slate-800">Cek Fisik</span> — datanya terpisah dan tidak saling menimpa.
+            kondisi N/T sesuai formulir FS.01/FS.02. Cek fisik tahunan tim Workshop (parameter A/B/C)
+            ada di tab <span className="font-semibold text-slate-800">Cek Fisik</span> — datanya terpisah dan tidak saling menimpa.
           </span>
         </p>
       </Card>

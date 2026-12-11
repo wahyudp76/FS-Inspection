@@ -116,7 +116,7 @@ export default function DetailDrawer({ unit, data, records, onClose, navigate, o
 
           {/* riwayat */}
           <div>
-            <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Riwayat inspeksi</p>
+            <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Riwayat cek fisik</p>
             {history.length ? (
               <div className="space-y-1.5">
                 {history.map((h) => (
@@ -135,7 +135,7 @@ export default function DetailDrawer({ unit, data, records, onClose, navigate, o
               </div>
             ) : (
               <p className="rounded-lg border border-dashed border-slate-900/10 px-3 py-3 text-center text-[11px] text-slate-500">
-                Belum ada riwayat inspeksi untuk unit ini.
+                Belum ada riwayat cek fisik untuk unit ini.
               </p>
             )}
           </div>
@@ -148,7 +148,7 @@ export default function DetailDrawer({ unit, data, records, onClose, navigate, o
             className="btn-primary ml-auto !text-[12px]"
             onClick={() => { onInspeksi?.(); onClose(); navigate('inspeksi', { tipe: unit.tipe, kode: unit.kode }) }}
           >
-            <IconClipboard size={14} /> Inspeksi unit ini
+            <IconClipboard size={14} /> Cek fisik unit ini
           </button>
         </div>
       </div>

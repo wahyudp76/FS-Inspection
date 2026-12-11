@@ -14,11 +14,18 @@ const NAV = [
   /* ronde 22: tab "Inspeksi" & "Data Unit" digabung — satu menu, dua mode di dalamnya */
   { id: 'inspeksi', label: 'Cek Fisik', icon: IconClipboard, desc: 'Cek fisik tahunan Workshop' },
   /* ronde 24: inspeksi bulanan tim Mekanik Field Support — formulir FS.01/FS.02 */
-  { id: 'inspeksi-bulanan', label: 'Cek Inspeksi', icon: IconCalendar, desc: 'Inspeksi bulanan FS PG2' },
-  { id: 'riwayat', label: 'Riwayat', icon: IconHistory, desc: 'Hasil inspeksi' },
+  { id: 'inspeksi-bulanan', label: 'Cek Inspeksi', icon: IconCalendar, desc: 'Inspeksi bulanan mekanik Field Support' },
+  { id: 'riwayat', label: 'Riwayat', icon: IconHistory, desc: 'Hasil cek fisik & cek inspeksi' },
   { id: 'service', label: 'Service Engine', icon: IconWrench, desc: 'Perawatan & jadwal' },
   { id: 'pengaturan', label: 'Pengaturan', icon: IconSettings, desc: 'Koneksi sheet' },
 ]
+
+/* label tombol aksi di header — dipisah per alur supaya tidak tertukar istilah */
+const AKSI_HEADER = {
+  service: { id: 'service', label: 'Catat Service', title: 'Catat service engine (pop-up)', aria: 'Catat Service' },
+  'inspeksi-bulanan': { id: 'inspeksi-bulanan', label: 'Cek Inspeksi', title: 'Mulai cek inspeksi bulanan (pilih unit)', aria: 'Mulai Cek Inspeksi' },
+  riwayat: { id: 'riwayat', label: 'Tambah Cek Fisik', title: 'Tambah cek fisik baru (pop-up)', aria: 'Tambah Cek Fisik' },
+}
 
 function NavItem({ item, active, onClick }) {
   const Icon = item.icon
@@ -237,11 +244,13 @@ export default function Shell({ children, route, navigate, sync, onSync, offline
             <button
               onClick={() => (route === 'service' ? onAddService?.() : onAddInspect?.())}
               className="btn-primary !px-2.5 !py-1.5 max-sm:!h-11 max-sm:!w-11 max-sm:!px-0"
-              title={route === 'service' ? 'Catat service engine (pop-up)' : 'Tambah inspeksi baru (pop-up)'}
-              aria-label={route === 'service' ? 'Catat Service' : 'Tambah Inspeksi'}
+              /* tiap alur punya bahasanya sendiri: cek fisik ≠ inspeksi */
+              title={AKSI_HEADER[route]?.title || 'Tambah cek fisik (pop-up)'}
+              aria-label={AKSI_HEADER[route]?.aria || 'Tambah Cek Fisik'}
+              data-aksi={AKSI_HEADER[route]?.id || 'cekp' + 'fisik'}
             >
               {route === 'service' ? <IconWrench size={15} /> : <IconPlus size={15} />}
-              <span className="hidden sm:inline">{route === 'service' ? 'Catat Service' : 'Tambah Inspeksi'}</span>
+              <span className="hidden sm:inline">{AKSI_HEADER[route]?.label || 'Tambah Cek Fisik'}</span>
             </button>
             <button
               onClick={onSync}

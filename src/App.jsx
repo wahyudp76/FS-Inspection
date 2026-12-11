@@ -127,7 +127,7 @@ export default function App() {
 
         /* web → sheet: antrean inspeksi yang tertunda */
         if (lap.kirim.terkirim && !silent) {
-          setToast({ type: 'success', message: `${lap.kirim.terkirim} inspeksi lokal berhasil dikirim ke sheet.` })
+          setToast({ type: 'success', message: `${lap.kirim.terkirim} cek fisik lokal berhasil dikirim ke sheet.` })
         }
 
         /* sheet → web: master aset (status unit, komponen, skor).
@@ -366,7 +366,14 @@ export default function App() {
       demo={demo}
       master={masterInfo}
       onAddInspect={() => {
-        /* ronde 22: tombol header langsung membuka mode formulir di tab gabungan */
+        /* tombol header mengikuti halaman yang sedang dibuka:
+           Cek Inspeksi → pilih unit di daftar cakupan (formulir FS.01/FS.02),
+           halaman lain  → pop-up cek fisik (parameter A/B/C) */
+        if (route === 'inspeksi-bulanan') {
+          navigate('inspeksi-bulanan')
+          document.getElementById('daftar-cakupan')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          return
+        }
         try { localStorage.setItem('fsi:inspeksi-mode', 'form') } catch (e) {}
         navigate('inspeksi')
         setQuickOpen(true)

@@ -28,6 +28,8 @@ const SUITE = [
   ['mastertest', 300, {}],
   ['e2echeck', 240, {}],
   ['inscheck', 300, {}],
+  ['istilahcheck', 180, {}],
+  ['syncfail', 180, {}],
   ['svcquality', 240, {}],
   ['svcdeep', 240, {}],
   ['svckpi', 420, {}],

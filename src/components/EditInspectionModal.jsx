@@ -88,7 +88,7 @@ export default function EditInspectionModal({ record, data, onClose, onSave, sav
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={`Ubah inspeksi ${record.kode}`}
+        aria-label={`Ubah cek fisik ${record.kode}`}
         className="relative flex max-h-[94vh] w-full min-w-0 flex-col overflow-hidden rounded-t-2xl border border-slate-900/10 bg-white shadow-[0_28px_70px_-24px_rgba(13,60,60,0.35)] sm:max-w-3xl sm:rounded-2xl"
       >
         <div className="flex items-center gap-3 border-b border-slate-900/[0.10] bg-gradient-to-r from-brand/[0.12] via-transparent to-transparent px-4 py-3">
@@ -243,7 +243,7 @@ export function ConfirmDelete({ record, onClose, onConfirm, busy }) {
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={`Hapus inspeksi ${record.kode}`}
+        aria-label={`Hapus cek fisik ${record.kode}`}
         className="w-full max-w-sm rounded-2xl border border-slate-900/10 bg-white p-4 shadow-2xl"
       >
         <div className="flex items-start gap-3">

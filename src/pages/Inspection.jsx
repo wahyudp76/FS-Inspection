@@ -56,8 +56,8 @@ export default function Inspection({ data, records, onSubmitted, navigate, initi
           </div>
           <p className="hidden min-w-0 flex-1 truncate text-[11px] leading-relaxed text-slate-500 sm:block">
             {mode === 'data'
-              ? 'Master aset (tb_mesin + tb_irrigator): cari unit, lihat kondisi & riwayat, lalu tekan “Inspeksi”.'
-              : ringkasForm || 'Isi checklist kondisi unit yang sedang diinspeksi.'}
+              ? 'Master aset (tb_mesin + tb_irrigator): cari unit, lihat kondisi & riwayat, lalu tekan “Cek Fisik”.'
+              : ringkasForm || 'Isi checklist kondisi unit yang sedang dicek fisik.'}
           </p>
           <span className="chip hidden shrink-0 sm:inline-flex">
             {mode === 'data' ? <IconList size={11} /> : <IconClipboard size={11} />}

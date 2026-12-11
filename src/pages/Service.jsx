@@ -520,7 +520,7 @@ export default function Service({ notify, openFormSignal = 0, serviceSync = null
                     'Repair All akan LANGSUNG mengubah spreadsheet:\n\n' +
                     '• membuang baris ganda di tb_service2 (Monitor Kasie FS)\n' +
                     '• memperbaiki rumus Month / Bulan Service / Minggu Service\n' +
-                    '• merapikan ringkasan A/B/C/Skor/Kondisi di “Data Inspeksi” + master\n\n' +
+                    '• merapikan ringkasan A/B/C/Skor/Kondisi cek fisik di “Data Inspeksi” + master\n\n' +
                     'Lanjutkan?'
                   if (!window.confirm(pesan)) return
                   onRepairAll?.()

@@ -38,14 +38,23 @@ const hitung = await page.evaluate(async () => {
   const cache = JSON.parse(localStorage.getItem('fsi:service-cache') || '{}')
   const units = cache.units || []
   const lewat = units.filter((u) => u.warning > 0)
-  const tunda = lewat.map((u) => [u.kode, m.tundaService(u)]).filter(([, t]) => t)
+  /* dua sebab tunda: (1) HM belum masuk, (2) penundaan manual dari sheet
+     “Delay Reminder Service”. Halaman memakai keduanya — alat uji harus sama. */
+  const manual = m.tundaAktif(cache.tunda || [])
+  const tunda = lewat.map((u) => [u.kode, m.tundaService(u, undefined, { manual })]).filter(([, t]) => t)
   return {
     hariIni: m.hariIniIso(),
     lewat: lewat.length,
     tunda: tunda.length,
+    manual: [...manual.keys()],
     contoh: tunda.slice(0, 3).map(([k, t]) => `${k}: sisa ${t.sisaHm} HM ≈ ${t.sisaHari} hari (s.d. ${t.tundaSampaiIso})`),
-    // unit yang HM-nya sudah masuk (selisih < 250) TIDAK boleh ditunda
-    salahTunda: tunda.filter(([k, t]) => t.sisaHm <= 0).map(([k]) => k),
+    /* unit yang HM-nya sudah masuk TIDAK boleh ditunda OTOMATIS.
+       Penundaan manual (dipilih pengawas) memang boleh punya sisaHm kosong —
+       itu bukan kesalahan hitung, jadi dikecualikan. */
+    salahTunda: tunda
+      .filter(([k, t]) => !manual.has(String(k)) && !manual.has(String(k).toUpperCase()))
+      .filter(([, t]) => t.jenis !== 'manual' && t.sisaHm <= 0)
+      .map(([k]) => k),
   }
 })
 console.log(`ℹ️  hari ini ${hitung.hariIni} · lewat jadwal ${hitung.lewat} unit · ditunda ${hitung.tunda} unit`)
@@ -57,7 +66,12 @@ const teks = await page.evaluate(() => document.body.innerText)
 const lewatKpi = Number((teks.match(/LEWAT JADWAL\s*\n+\s*(\d+)/) || [])[1] ?? -1)
 const tundaKpi = Number((teks.match(/DITUNDA\s*\n+\s*(\d+)/) || [])[1] ?? -1)
 cek(lewatKpi + tundaKpi === hitung.lewat, 'KPI Lewat Jadwal + Ditunda = jumlah unit lewat tanggal', `${lewatKpi} + ${tundaKpi} = ${lewatKpi + tundaKpi} (hitung ${hitung.lewat})`)
-cek(tundaKpi === hitung.tunda, 'KPI Ditunda = hitungan pustaka', `${tundaKpi} vs ${hitung.tunda}`)
+/* manual dari sheet boleh bertambah; yang dijaga: KPI = pustaka (HM) ∪ manual */
+cek(
+  tundaKpi === hitung.tunda,
+  'KPI Ditunda = hitungan pustaka (HM belum masuk ∪ penundaan manual sheet)',
+  `${tundaKpi} vs ${hitung.tunda}${hitung.manual?.length ? ` · manual: ${hitung.manual.join(', ')}` : ''}`,
+)
 
 if (hitung.tunda > 0) {
   const tab = page.locator('button', { hasText: /^Ditunda \(/ }).first()

@@ -339,7 +339,7 @@ export function TrendChart({ data, height = 250, minH = 250, showSkor = true }) 
         )}
         <Tooltip content={<TipBox />} />
         <Legend iconType="circle" iconSize={6} wrapperStyle={{ fontSize: 11, paddingTop: 4 }} />
-        <Area yAxisId="l" type="monotone" dataKey="inspeksi" name="Jumlah inspeksi" stroke="#0d9488" strokeWidth={2} fill="url(#gIns)" />
+        <Area yAxisId="l" type="monotone" dataKey="inspeksi" name="Jumlah cek fisik" stroke="#0d9488" strokeWidth={2} fill="url(#gIns)" />
         {showSkor && <Line yAxisId="r" type="monotone" dataKey="skor" name="Skor rata-rata" stroke="#059669" strokeWidth={2} dot={{ r: 2.5, fill: '#059669' }} />}
       </ComposedChart>
     </ResponsiveContainer>

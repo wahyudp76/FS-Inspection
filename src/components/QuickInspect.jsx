@@ -75,7 +75,7 @@ export default function QuickInspect({ open, data, records, onClose, onSubmitted
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Tambah Inspeksi"
+        aria-label="Tambah Cek Fisik"
         className={cx(
           'relative my-auto w-full min-w-0 overflow-hidden rounded-2xl border border-slate-900/10 bg-white shadow-[0_28px_70px_-24px_rgba(13,60,60,0.35)]',
           step === 'form' ? 'max-w-5xl' : 'max-w-3xl'
@@ -88,7 +88,7 @@ export default function QuickInspect({ open, data, records, onClose, onSubmitted
           </span>
           <div className="min-w-0 flex-1">
             <h2 className="text-[13.5px] font-bold leading-tight text-slate-900">
-              {step === 'form' ? `Inspeksi ${unit?.kode}` : 'Tambah Inspeksi'}
+              {step === 'form' ? `Cek fisik ${unit?.kode}` : 'Tambah Cek Fisik'}
             </h2>
             <p className="truncate text-[10.5px] text-slate-500">
               {step === 'form'

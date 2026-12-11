@@ -25,15 +25,15 @@ import { getEndpoint } from './config'
 export const TAHAP_SYNC = [
   {
     id: 'kirim',
-    judul: 'Kirim inspeksi lokal',
+    judul: 'Kirim cek fisik lokal',
     arah: 'web → sheet',
-    detail: 'Antrean inspeksi di perangkat dikirim ke sheet “Data Inspeksi”; sheet master Mesin/Irrigator ikut diperbarui.',
+    detail: 'Antrean cek fisik di perangkat dikirim ke sheet “Data Inspeksi”; sheet master Mesin/Irrigator ikut diperbarui.',
   },
   {
     id: 'tulis',
     judul: 'Ringkasan ke sheet master',
     arah: 'web → sheet',
-    detail: 'Menghitung ulang A/B/C, skor, dan KONDISI tiap unit di sheet Mesin & Irrigator (status Rusak selalu Kritis), lalu memasang warna kolom KONDISI. Dijalankan saat Sinkron manual.',
+    detail: 'Menghitung ulang A/B/C, skor, dan KONDISI tiap unit di sheet Mesin & Irrigator (status Rusak selalu Kritis), lalu memasang warna kolom KONDISI. Dijalankan saat Sinkron manual. Bila sheet master sedang diubah orang lain/rumusnya sedang dihitung, Google menolak penulisan format — tahap ini dilewati dan tarikan data tetap jalan.',
   },
   {
     id: 'master',
@@ -43,9 +43,9 @@ export const TAHAP_SYNC = [
   },
   {
     id: 'riwayat',
-    judul: 'Riwayat inspeksi',
+    judul: 'Riwayat cek fisik',
     arah: 'sheet → web',
-    detail: 'Seluruh baris sheet “Data Inspeksi” yang dipakai Dashboard, Data Unit, dan Riwayat.',
+    detail: 'Seluruh baris sheet “Data Inspeksi” (hasil cek fisik) yang dipakai Dashboard, Data Unit, dan Riwayat.',
   },
   {
     id: 'service',
@@ -208,6 +208,18 @@ export async function syncAll({ onTahap, tulisMaster = false, paksa = tulisMaste
 
 const nf = new Intl.NumberFormat('id-ID')
 
+/** Sebab paling mungkin kegagalan tulis ringkasan ke sheet master + jalan keluarnya. */
+export function pesanTulis(pesan = '') {
+  const t = String(pesan || '')
+  if (/sedang diketik|being edited|format nomor/i.test(t)) {
+    return 'Google menolak menulis format saat sheet master sedang disunting. Tutup/selesaikan suntingan di sheet Mesin & Irrigator lalu tekan Sinkron lagi.'
+  }
+  if (/not found|tidak ditemukan/i.test(t)) return 'Sheet/tabel master tidak ditemukan — periksa nama tab Mesin & Irrigator.'
+  if (/permission|izin|authoriz/i.test(t)) return 'Izin Apps Script ke spreadsheet master kurang — deploy ulang dengan akun pemilik sheet.'
+  if (/timeout|timed out|batas waktu/i.test(t)) return 'Penulisan ke sheet master melebihi batas waktu. Coba lagi saat sheet tidak dipakai.'
+  return t || 'tidak diketahui'
+}
+
 /** Ringkasan satu baris untuk toast setelah menekan Sinkron. */
 export function ringkasSync(laporan) {
   if (!laporan) return ''
@@ -215,15 +227,21 @@ export function ringkasSync(laporan) {
     return 'Endpoint belum diatur — buka Pengaturan ▸ Koneksi sheet untuk menghubungkan Google Sheets.'
   }
   const bagian = []
-  if (laporan.kirim.terkirim) bagian.push(`${nf.format(laporan.kirim.terkirim)} inspeksi terkirim`)
+  if (laporan.kirim.terkirim) bagian.push(`${nf.format(laporan.kirim.terkirim)} cek fisik terkirim`)
   if (laporan.kirim.sisa) bagian.push(`${nf.format(laporan.kirim.sisa)} antrean tersisa`)
   if (laporan.tulis?.ok) bagian.push('ringkasan master ditulis')
-  else if (laporan.tulis && !laporan.tulis.ok && !laporan.tulis.dilewati) bagian.push('ringkasan master gagal ditulis')
+  else if (laporan.tulis && !laporan.tulis.ok && !laporan.tulis.dilewati) bagian.push(`ringkasan master gagal ditulis${laporan.tulis.error ? ` (${laporan.tulis.error})` : ''}`)
   if (laporan.master.ok) bagian.push(`master ${nf.format(laporan.master.unit)} unit (dibaca ulang)`)
-  if (laporan.riwayat.ok) bagian.push(`${nf.format(laporan.riwayat.jumlah)} inspeksi`)
+  if (laporan.riwayat.ok) bagian.push(`${nf.format(laporan.riwayat.jumlah)} cek fisik`)
   if (laporan.service.ok) bagian.push(`${nf.format(laporan.service.log)} service`)
   const detik = (laporan.ms / 1000).toFixed(1).replace('.', ',')
+  /* tahap “tulis” yang gagal TIDAK menghalangi data terbaca — jangan samakan
+     dengan kegagalan yang membuat layar kosong. */
   const gagal = TAHAP_SYNC.filter((t) => laporan[t.id] && !laporan[t.id].ok).map((t) => t.judul)
+  const hanyaTulis = gagal.length === 1 && laporan.tulis && !laporan.tulis.ok
+  if (gagal.length && hanyaTulis) {
+    return `Sinkron selesai (${detik} dtk): ${bagian.filter((b) => !b.startsWith('ringkasan master gagal')).join(' · ') || 'tidak ada data'} · ringkasan master dilewati — ${pesanTulis(laporan.tulis.error)}`
+  }
   if (gagal.length) {
     return `Sinkron sebagian (${detik} dtk): ${bagian.join(' · ') || 'tidak ada data'} · gagal: ${gagal.join(', ')}`
   }

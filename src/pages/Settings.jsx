@@ -3,7 +3,7 @@ import { Card, CardHeader, Toast } from '../components/ui'
 import { getEndpoint, setEndpoint, isConfigured, getAutoSyncMaster, setAutoSyncMaster, TARGET_SHEET, SOURCE_SHEET, SERVICE_SHEET } from '../lib/config'
 import { ping, pendingCount, backfillMaster, auditData, repairData, serviceRepair, syncMaster } from '../lib/api'
 import { IconSheet, IconExternal, IconCheck, IconAlert, IconRefresh, IconCloud, IconShield, IconSpark, IconEngine, IconWrench, IconChevron } from '../components/icons'
-import { TAHAP_SYNC } from '../lib/sync'
+import { TAHAP_SYNC, pesanTulis } from '../lib/sync'
 import { cx, relativeTime } from '../lib/analytics'
 
 /**
@@ -204,7 +204,7 @@ export default function Settings({ onRepairAll, repairing = false, onSync, recor
           {/* dua spreadsheet sebagai baris tautan, bukan dua kartu penuh */}
           <div className="grid gap-1 rounded-xl border border-slate-900/[0.07] bg-slate-900/[0.02] p-1 sm:grid-cols-3">
             {[
-              { label: 'Cek fisik & inspeksi', nama: 'Update ZPAS637', sheet: 'Data Inspeksi · Inspeksi Bulanan', href: TARGET_SHEET.url },
+              { label: 'Cek fisik (Workshop) & cek inspeksi (Field Support)', nama: 'Update ZPAS637', sheet: 'Data Inspeksi · Inspeksi Bulanan', href: TARGET_SHEET.url },
               { label: 'Service Engine', nama: 'Update ZPAS637', sheet: 'Data Service Engine · Monitor Kasie FS', href: SERVICE_SHEET.url },
               { label: 'Master aset', nama: 'Draft Dashboard', sheet: 'Mesin · Irrigator', href: SOURCE_SHEET.url },
             ].map((s) => (
@@ -278,7 +278,17 @@ export default function Settings({ onRepairAll, repairing = false, onSync, recor
                   </span>
                 </div>
                 {gagal && r.error && (
-                  <p className="mt-1 rounded bg-rose-500/10 px-2 py-1 font-mono text-[10px] leading-relaxed text-rose-600">{r.error}</p>
+                  <div className="mt-1 rounded bg-rose-500/10 px-2 py-1">
+                    <p className="font-mono text-[10px] leading-relaxed text-rose-600">{r.error}</p>
+                    {pesanTulis(r.error) !== r.error && (
+                      <p className="mt-0.5 text-[10.5px] leading-relaxed text-rose-700">↳ {pesanTulis(r.error)}</p>
+                    )}
+                    {t.id === 'tulis' && (
+                      <p className="mt-0.5 text-[10.5px] leading-relaxed text-slate-600">
+                        Tarikan data (master, riwayat, service) tetap berjalan; hanya ringkasan ke sheet master yang dilewati.
+                      </p>
+                    )}
+                  </div>
                 )}
               </div>
             )
@@ -322,7 +332,7 @@ export default function Settings({ onRepairAll, repairing = false, onSync, recor
           <Sakelar
             checked={autoMaster}
             onChange={(v) => { setAutoMaster(v); setAutoSyncMaster(v) }}
-            judul="Tulis ringkasan master setiap selesai inspeksi"
+            judul="Tulis ringkasan master setiap selesai cek fisik"
             ket="Nilai A/B/C masuk ke kolom komponen sheet Mesin & Irrigator, plus tanggal, skor, kondisi, dan temuan."
           />
           {/* v1.9.22: penarikan berkala dihapus. Data hanya ditarik saat halaman
@@ -513,7 +523,7 @@ export default function Settings({ onRepairAll, repairing = false, onSync, recor
                     const r = await backfillMaster(tglAwal)
                     setToast({
                       type: 'success',
-                      message: `${r.inserted ?? 0} baris inspeksi awal dimasukkan (${r.tanggal || tglAwal})` + (r.skipped ? ` · ${r.skipped} dilewati` : ''),
+                      message: `${r.inserted ?? 0} baris cek fisik awal dimasukkan (${r.tanggal || tglAwal})` + (r.skipped ? ` · ${r.skipped} dilewati` : ''),
                     })
                     onSync?.()
                   } catch (e) {
@@ -523,7 +533,7 @@ export default function Settings({ onRepairAll, repairing = false, onSync, recor
                   }
                 }}
               >
-                <IconSpark size={13} /> {busyAwal ? 'Mengisi…' : 'Isi inspeksi awal'}
+                <IconSpark size={13} /> {busyAwal ? 'Mengisi…' : 'Isi cek fisik awal'}
               </button>
             </div>
           </div>
@@ -534,7 +544,7 @@ export default function Settings({ onRepairAll, repairing = false, onSync, recor
       <Card>
         <CardHeader title="Referensi" sub="Dibuka bila perlu saja" />
         <div className="card-pad space-y-2 pt-2">
-          <Lipat judul="Skema tabel “Data Inspeksi”" ket="dibuat otomatis oleh Apps Script">
+          <Lipat judul="Skema tabel cek fisik “Data Inspeksi”" ket="dibuat otomatis oleh Apps Script">
             <div className="overflow-x-auto rounded-lg border border-slate-900/[0.08]">
               <table className="w-full min-w-[440px] text-left text-[11px]">
                 <thead className="bg-slate-900/[0.03] text-[10px] uppercase tracking-wider text-slate-500">
@@ -547,7 +557,7 @@ export default function Settings({ onRepairAll, repairing = false, onSync, recor
                     ['Tipe Aset', 'Mesin atau Irrigator'],
                     ['Kode Unit', 'Contoh SPC0095 / ITI0083'],
                     ['Wilayah · Jenis · Status', 'PG2/FM4/OP2 · SPC/DEC/BTI · Terpasang/Standby/Rusak'],
-                    ['Petugas', 'Nama petugas inspeksi'],
+                    ['Petugas', 'Nama petugas cek fisik'],
                     ['A / B / C / Total / Skor / Kondisi', 'Rekap penilaian satu sesi'],
                     ['<Komponen>', 'Satu kolom per komponen (46 mesin, 29 irrigator) berisi A/B/C'],
                     ['Catatan', 'Temuan & rekomendasi'],

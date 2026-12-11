@@ -216,7 +216,7 @@ export default function Dashboard({ data, records, navigate, onRepairAll, repair
           hint={`Tersebar di ${new Set(scoped.filter((u) => u.c > 0).map((u) => u.kode)).size} unit`}
         />
         <Kpi
-          label={`Inspeksi ${period === 'bulan' ? 'Bulan Ini' : period === 'minggu' ? 'Minggu Ini' : 'Hari Ini'}`}
+          label={`Cek Fisik ${period === 'bulan' ? 'Bulan Ini' : period === 'minggu' ? 'Minggu Ini' : 'Hari Ini'}`}
           value={periodStats.count}
           unit="sesi"
           accent="#f59e0b"
@@ -293,8 +293,8 @@ export default function Dashboard({ data, records, navigate, onRepairAll, repair
       <div className="grid gap-4 xl:grid-cols-12">
         <Card className="flex flex-col xl:col-span-8">
           <CardHeader
-            title="Tren Inspeksi"
-            sub={`Jumlah sesi inspeksi & rata-rata skor per ${period}`}
+            title="Tren Cek Fisik"
+            sub={`Jumlah sesi cek fisik & rata-rata skor per ${period}`}
             right={<span className="chip">{filteredRecords.length} sesi terdata</span>}
           />
           <div className="flex min-h-0 flex-1 flex-col px-1 pb-3 pt-2">
@@ -302,8 +302,8 @@ export default function Dashboard({ data, records, navigate, onRepairAll, repair
               <Tunda className="h-full w-full"><TrendChart data={trend} height="fill" /></Tunda>
             ) : (
               <Empty
-                title="Belum ada riwayat inspeksi"
-                desc="Grafik tren akan terisi otomatis setelah tim mengirim hasil inspeksi pertama ke sheet Data Inspeksi."
+                title="Belum ada riwayat cek fisik"
+                desc="Grafik tren akan terisi otomatis setelah tim mengirim hasil cek fisik pertama ke sheet Data Inspeksi."
                 icon={<IconTrend size={20} />}
                 action={<button className="btn-primary mt-1" onClick={() => navigate('inspeksi')}>Mulai Inspeksi Sekarang</button>}
               />
@@ -447,7 +447,7 @@ export default function Dashboard({ data, records, navigate, onRepairAll, repair
         </Card>
 
         <Card className="xl:col-span-4">
-          <CardHeader title="Aktivitas Inspeksi" sub="Petugas & sesi terbaru" right={<span className="chip">{inspectors.length} petugas</span>} />
+          <CardHeader title="Aktivitas Cek Fisik" sub="Petugas & sesi terbaru" right={<span className="chip">{inspectors.length} petugas</span>} />
           <div className="card-pad space-y-2.5 pt-3">
             {inspectors.length ? (
               inspectors.map((i, idx) => (
@@ -601,8 +601,8 @@ export default function Dashboard({ data, records, navigate, onRepairAll, repair
 
         <Card className="xl:col-span-5">
           <CardHeader
-            title="Inspeksi Terbaru"
-            sub="Hasil terakhir yang masuk ke sheet Data Inspeksi"
+            title="Cek Fisik Terbaru"
+            sub="Hasil cek fisik terakhir yang masuk ke sheet Data Inspeksi"
             right={
               <button onClick={() => navigate('riwayat')} className="btn-ghost !py-1 !text-[11px]">
                 Riwayat <IconChevron size={12} />
@@ -636,8 +636,8 @@ export default function Dashboard({ data, records, navigate, onRepairAll, repair
               ))
             ) : (
               <Empty
-                title="Belum ada inspeksi tercatat"
-                desc="Kirim hasil inspeksi pertama, datanya akan langsung muncul di sini dan tersimpan di Google Sheets."
+                title="Belum ada cek fisik tercatat"
+                desc="Kirim hasil cek fisik pertama, datanya akan langsung muncul di sini dan tersimpan di Google Sheets."
                 icon={<IconList size={20} />}
                 action={<button className="btn-primary mt-1" onClick={() => navigate('inspeksi')}>Buat Inspeksi</button>}
               />

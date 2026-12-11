@@ -24,7 +24,7 @@
 /* ====================== KONFIGURASI ====================== */
 var SPREADSHEET_ID = '1mhXxr7cfdnS-A_gJ6E4aixGRSzINdGP94orr-2lL45o'; // Update ZPAS637 (tujuan)
 var SHEET_NAME = 'Data Inspeksi';
-var SCRIPT_VERSION = '1.11.0'; // naikkan setiap kali kode berubah besar
+var SCRIPT_VERSION = '1.11.1'; // naikkan setiap kali kode berubah besar
 /* 1.9.21 — fitur Tukar Unit (1.9.20) DIBATALKAN atas permintaan pemilik sheet:
      aksi "swapread"/"swapunit" dan sheet "Riwayat Tukar" tidak dipakai lagi.
    1.9.14 — HM boleh turun (meter diganti): catatan service tetap diterima. */
@@ -79,7 +79,8 @@ var INSP = {
 
 /* Tanggal default untuk inspeksi awal hasil tarikan master */
 var TANGGAL_INSPEKSI_AWAL = '2026-03-05';
-var PETUGAS_INSPEKSI_AWAL = 'Inspeksi Awal (Master)';
+/* istilah: alur Workshop = "Cek Fisik" (bukan inspeksi) */
+var PETUGAS_INSPEKSI_AWAL = 'Cek Fisik Awal (Master)';
 
 /* Kolom ringkasan yang ditulis balik ke sheet Mesin & Irrigator */
 /* Tulis juga nilai A/B/C terbaru ke kolom komponen master (Accu, Klem Accu, …) */
@@ -1466,7 +1467,7 @@ function backfillDariMaster(tanggal) {
           'Total': rekap.total,
           'Skor': rekap.skor,
           'Kondisi': rekap.kondisi,
-          'Catatan': 'Inspeksi awal — hasil tarikan kondisi master per ' + tgl +
+          'Catatan': 'Cek fisik awal — hasil tarikan kondisi master per ' + tgl +
             (String(a.status || '').toLowerCase() === 'rusak' ? ' · status unit RUSAK (otomatis Kritis)' : '')
         };
 

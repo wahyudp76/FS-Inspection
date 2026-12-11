@@ -138,7 +138,7 @@ export default function Inspect({ data, records, onSubmitted, navigate, initial,
   async function handleSubmit() {
     if (!unit || !complete) return
     if (!inspector.trim()) {
-      setToast({ type: 'error', message: 'Nama petugas inspeksi wajib diisi.' })
+      setToast({ type: 'error', message: 'Nama petugas cek fisik wajib diisi.' })
       return
     }
     setSubmitting(true)
@@ -186,11 +186,11 @@ export default function Inspect({ data, records, onSubmitted, navigate, initial,
         message: offline
           ? 'Tersimpan lokal (antrean). Atur endpoint Apps Script agar masuk ke Google Sheets.'
           : masterResult
-          ? `Inspeksi tersimpan · sheet Mesin & Irrigator diperbarui (${masterResult.join(' · ')})`
-          : `Inspeksi tersimpan, TAPI sinkron ke sheet master gagal: ${masterError || 'tidak dijalankan'}`, 
+          ? `Cek fisik tersimpan · sheet Mesin & Irrigator diperbarui (${masterResult.join(' · ')})`
+          : `Cek fisik tersimpan, TAPI sinkron ke sheet master gagal: ${masterError || 'tidak dijalankan'}`, 
       })
     } catch (e) {
-      setToast({ type: 'error', message: `Gagal menyimpan: ${e.message}` })
+      setToast({ type: 'error', message: `Gagal menyimpan cek fisik: ${e.message}` })
     } finally {
       setSubmitting(false)
       topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -209,7 +209,7 @@ export default function Inspect({ data, records, onSubmitted, navigate, initial,
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-emerald-400/30 bg-emerald-500/15 text-emerald-700">
               <IconCheck size={26} />
             </div>
-            <h2 className="mt-3 text-[17px] font-bold text-slate-900">Inspeksi Terkirim</h2>
+            <h2 className="mt-3 text-[17px] font-bold text-slate-900">Cek Fisik Terkirim</h2>
             <p className="mt-1 text-[12px] text-slate-600">
               {result.payload.tipe} <span className="font-mono font-semibold text-slate-800">{result.payload.kode}</span> · {result.payload.inspector}
             </p>
@@ -232,7 +232,7 @@ export default function Inspect({ data, records, onSubmitted, navigate, initial,
             <div className={cx('rounded-xl border px-3 py-2.5 text-[11.5px] leading-relaxed', result.offline ? 'border-amber-500/30 bg-amber-500/10 text-amber-700' : 'border-emerald-500/25 bg-emerald-500/8 text-emerald-700')}>
               {result.offline
                 ? 'Data disimpan di perangkat ini (antrean lokal). Hubungkan Apps Script di menu Pengaturan lalu tekan "Sinkron" untuk mengirim ke Google Sheets.'
-                : 'Baris baru berhasil ditambahkan ke tabel inspeksi di sheet "Data Inspeksi".'}
+                : 'Cek fisik baru berhasil ditambahkan ke tabel “Data Inspeksi”.'}
             </div>
 
             {!result.offline && (
@@ -446,7 +446,7 @@ export default function Inspect({ data, records, onSubmitted, navigate, initial,
                         </span>
                         <span className="hidden shrink-0 sm:inline-flex"><StatusPill status={u.status} /></span>
                         <span className="hidden w-[148px] shrink-0 truncate text-right text-[9.5px] text-slate-500 sm:inline-block">
-                          {rec ? `inspeksi ${rec.tanggal}` : 'belum pernah diinspeksi'}
+                          {rec ? `cek fisik ${rec.tanggal}` : 'belum pernah dicek fisik'}
                         </span>
                       </div>
                       {/* baris 2 (khusus HP) */}
@@ -456,7 +456,7 @@ export default function Inspect({ data, records, onSubmitted, navigate, initial,
                         </span>
                         <StatusPill status={u.status} />
                         <span className="min-w-0 flex-1 truncate text-right text-[9px] text-slate-500">
-                          {rec ? `inspeksi ${rec.tanggal}` : 'belum pernah diinspeksi'}
+                          {rec ? `cek fisik ${rec.tanggal}` : 'belum pernah dicek fisik'}
                         </span>
                       </div>
                     </div>
@@ -565,7 +565,7 @@ export default function Inspect({ data, records, onSubmitted, navigate, initial,
 
         <div className="grid gap-3 px-4 py-3 sm:grid-cols-3 sm:px-5">
           <div>
-            <label className="label">Petugas Inspeksi</label>
+            <label className="label">Petugas Cek Fisik</label>
             <div className="relative">
               <IconUser size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
               <input
@@ -577,7 +577,7 @@ export default function Inspect({ data, records, onSubmitted, navigate, initial,
             </div>
           </div>
           <div>
-            <label className="label">Tanggal Inspeksi</label>
+            <label className="label">Tanggal Cek Fisik</label>
             <input type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} className="input" />
           </div>
           <div>

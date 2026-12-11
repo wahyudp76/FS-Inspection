@@ -202,13 +202,13 @@ export default function Units({ data, records, navigate, onInspeksi }) {
                 </div>
                 <div className="mt-2 flex items-center gap-2 border-t border-slate-900/[0.08] pt-2">
                   <p className="min-w-0 flex-1 truncate text-[10.5px] text-slate-500">
-                    {rec ? `Inspeksi ${rec.tanggal} · ${rec.inspector || '—'}` : <span className="text-amber-600/80">belum pernah diinspeksi</span>}
+                    {rec ? `Cek fisik ${rec.tanggal} · ${rec.inspector || '—'}` : <span className="text-amber-600/80">belum pernah dicek fisik</span>}
                   </p>
                   <button
                     onClick={() => navigate('inspeksi', { tipe: u.tipe, kode: u.kode })}
                     className="tap shrink-0 rounded-lg border border-slate-900/10 bg-slate-900/[0.03] px-2.5 text-[10.5px] font-semibold text-slate-700"
                   >
-                    Inspeksi
+                    Cek Fisik
                   </button>
                 </div>
               </div>
@@ -228,7 +228,7 @@ export default function Units({ data, records, navigate, onInspeksi }) {
                 <th className="px-2 py-2 font-semibold">Status</th>
                 <th className="px-2 py-2 text-center font-semibold">A / B / C</th>
                 <th className="px-2 py-2 font-semibold">Skor</th>
-                <th className="px-2 py-2 font-semibold">Inspeksi Terakhir</th>
+                <th className="px-2 py-2 font-semibold">Cek Fisik Terakhir</th>
                 <th className="px-4 py-2 text-right font-semibold">Aksi</th>
               </tr>
             </thead>
@@ -272,7 +272,7 @@ export default function Units({ data, records, navigate, onInspeksi }) {
                         }}
                         className="tap rounded-lg border border-slate-900/10 bg-slate-900/[0.03] px-2.5 text-[10.5px] font-semibold text-slate-700 transition hover:border-brand/40 hover:text-brand"
                       >
-                        Inspeksi
+                        Cek Fisik
                       </button>
                     </td>
                   </tr>

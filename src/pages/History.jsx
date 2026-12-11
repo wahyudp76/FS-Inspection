@@ -69,11 +69,11 @@ export default function History({ records, data, navigate, onSync, onUpdated, on
       const rec = await updateInspection(payload)
       onUpdated?.(rec)
       setEditRec(null)
-      notify?.({ type: 'success', message: `Inspeksi ${rec.kode} diperbarui di sheet Data Inspeksi — menyinkronkan…` })
+      notify?.({ type: 'success', message: `Cek fisik ${rec.kode} diperbarui di sheet Data Inspeksi — menyinkronkan…` })
       const masterOk = await sinkronSetelahPerubahan()
       notify?.({
         type: 'success',
-        message: `Inspeksi ${rec.kode} tersimpan${masterOk ? ' dan sudah disinkronkan ke sheet Mesin & Irrigator' : ''}.`,
+        message: `Cek fisik ${rec.kode} tersimpan${masterOk ? ' dan sudah disinkronkan ke sheet Mesin & Irrigator' : ''}.`,
       })
     } catch (e) {
       notify?.({ type: 'error', message: `Gagal menyimpan perubahan: ${e.message}` })
@@ -158,7 +158,7 @@ export default function History({ records, data, navigate, onSync, onUpdated, on
     const blob = new Blob([`\ufeff${csv}`], { type: 'text/csv;charset=utf-8' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
-    a.download = `riwayat-inspeksi-${new Date().toISOString().slice(0, 10)}.csv`
+    a.download = `riwayat-cek-fisik-${new Date().toISOString().slice(0, 10)}.csv`
     a.click()
   }
 
@@ -188,7 +188,7 @@ export default function History({ records, data, navigate, onSync, onUpdated, on
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/[0.08] px-3.5 py-2.5 text-[11.5px] text-amber-700">
           <IconAlert size={14} />
           <span>
-            {summary.pending} inspeksi masih di antrean lokal — tekan <span className="font-semibold">Sinkron</span> di header
+            {summary.pending} cek fisik masih di antrean lokal — tekan <span className="font-semibold">Sinkron</span> di header
             untuk mengirimnya ke Google Sheets.
           </span>
         </div>
@@ -207,8 +207,8 @@ export default function History({ records, data, navigate, onSync, onUpdated, on
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         {[
-          { label: 'Total Sesi', value: summary.total, unit: 'inspeksi' },
-          { label: 'Unit Diinspeksi', value: summary.unit, unit: 'unit' },
+          { label: 'Total Sesi', value: summary.total, unit: 'cek fisik' },
+          { label: 'Unit Sudah Dicek', value: summary.unit, unit: 'unit' },
           { label: 'Rata-rata Skor', value: summary.skor, unit: '/100' },
           { label: 'Temuan B', value: summary.b, unit: 'titik' },
           { label: 'Temuan C', value: summary.c, unit: 'titik' },
@@ -224,7 +224,7 @@ export default function History({ records, data, navigate, onSync, onUpdated, on
       <div className="order-1 grid gap-4 xl:grid-cols-12">
         <Card className="flex flex-col xl:col-span-7">
           <CardHeader
-            title="Tren Inspeksi"
+            title="Tren Cek Fisik"
             sub="Volume sesi & rata-rata skor"
             right={
               <Segmented value={period} onChange={setPeriod} size="sm" options={[
@@ -233,7 +233,7 @@ export default function History({ records, data, navigate, onSync, onUpdated, on
             }
           />
           <div className="flex min-h-0 flex-1 flex-col px-1 pb-3 pt-1">
-            {trend.length ? <TrendChart data={trend} height="fill" /> : <Empty title="Belum ada data" desc="Tarik data dari sheet atau kirim inspeksi baru." icon={<IconHistory size={20} />} />}
+            {trend.length ? <TrendChart data={trend} height="fill" /> : <Empty title="Belum ada data" desc="Tarik data dari sheet atau kirim cek fisik baru." icon={<IconHistory size={20} />} />}
           </div>
         </Card>
         <Card className="flex flex-col xl:col-span-5">
@@ -246,7 +246,7 @@ export default function History({ records, data, navigate, onSync, onUpdated, on
 
       <Card className="order-2 overflow-hidden">
         <CardHeader
-          title="Daftar Inspeksi"
+          title="Daftar Cek Fisik"
           sub={`${filtered.length} sesi · sheet “${TARGET_SHEET.name}”`}
           right={<a href={TARGET_SHEET.url} target="_blank" rel="noreferrer" className="btn-ghost !py-1 !text-[11px]"><IconSheet size={13} /> Buka sheet</a>}
         />
@@ -276,7 +276,7 @@ export default function History({ records, data, navigate, onSync, onUpdated, on
                       <button
                         onClick={() => mulaiUbah(r)}
                         className="tap rounded-lg border border-slate-900/10 bg-slate-900/[0.03] px-2 text-slate-600 transition hover:border-brand/40 hover:text-brand"
-                        aria-label={`Ubah inspeksi ${r.kode}`}
+                        aria-label={`Ubah cek fisik ${r.kode}`}
                         title="Ubah"
                       >
                         <IconEdit size={13} />
@@ -284,7 +284,7 @@ export default function History({ records, data, navigate, onSync, onUpdated, on
                       <button
                         onClick={() => mulaiHapus(r)}
                         className="tap rounded-lg border border-slate-900/10 bg-slate-900/[0.03] px-2 text-slate-600 transition hover:border-rose-500/40 hover:text-rose-600"
-                        aria-label={`Hapus inspeksi ${r.kode}`}
+                        aria-label={`Hapus cek fisik ${r.kode}`}
                         title="Hapus"
                       >
                         <IconTrash size={13} />
@@ -396,7 +396,7 @@ export default function History({ records, data, navigate, onSync, onUpdated, on
                             <button
                               onClick={() => mulaiUbah(r)}
                               className="rounded-lg border border-slate-900/10 bg-slate-900/[0.03] px-1.5 py-1 text-slate-600 transition hover:border-brand/40 hover:text-brand"
-                              aria-label={`Ubah inspeksi ${r.kode}`}
+                              aria-label={`Ubah cek fisik ${r.kode}`}
                               title="Ubah sesi ini"
                             >
                               <IconEdit size={13} />
@@ -404,7 +404,7 @@ export default function History({ records, data, navigate, onSync, onUpdated, on
                             <button
                               onClick={() => mulaiHapus(r)}
                               className="rounded-lg border border-slate-900/10 bg-slate-900/[0.03] px-1.5 py-1 text-slate-600 transition hover:border-rose-500/40 hover:text-rose-600"
-                              aria-label={`Hapus inspeksi ${r.kode}`}
+                              aria-label={`Hapus cek fisik ${r.kode}`}
                               title="Hapus sesi ini"
                             >
                               <IconTrash size={13} />
@@ -453,13 +453,13 @@ export default function History({ records, data, navigate, onSync, onUpdated, on
           </>
         ) : (
           <Empty
-            title="Belum ada riwayat inspeksi"
-            desc="Kirim inspeksi pertama dari menu Inspeksi, atau tarik data dari sheet Data Inspeksi."
+            title="Belum ada riwayat cek fisik"
+            desc="Kirim cek fisik pertama dari menu Cek Fisik, atau tarik data dari sheet Data Inspeksi."
             icon={<IconClipboard size={20} />}
             action={
               <div className="mt-1 flex flex-wrap justify-center gap-2">
-                <button className="btn-primary" onClick={() => navigate('inspeksi')}>Mulai Inspeksi</button>
-                <button className="btn-ghost" onClick={() => navigate('pengaturan')}>Isi inspeksi awal dari master</button>
+                <button className="btn-primary" onClick={() => navigate('inspeksi')}>Mulai Cek Fisik</button>
+                <button className="btn-ghost" onClick={() => navigate('pengaturan')}>Isi cek fisik awal dari master</button>
               </div>
             }
           />
