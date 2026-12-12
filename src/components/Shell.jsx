@@ -9,16 +9,45 @@ import {
 import { TARGET_SHEET } from '../lib/config'
 import logoUrl from '../assets/logo-color-192.png'
 
-const NAV = [
-  { id: 'dashboard', label: 'Dashboard', icon: IconGauge, desc: 'Ringkasan & analitik' },
-  /* ronde 22: tab "Inspeksi" & "Data Unit" digabung — satu menu, dua mode di dalamnya */
-  { id: 'inspeksi', label: 'Cek Fisik', icon: IconClipboard, desc: 'Cek fisik tahunan Workshop' },
-  /* ronde 24: inspeksi bulanan tim Mekanik Field Support — formulir FS.01/FS.02 */
-  { id: 'inspeksi-bulanan', label: 'Cek Inspeksi', icon: IconCalendar, desc: 'Inspeksi bulanan mekanik Field Support' },
-  { id: 'riwayat', label: 'Riwayat', icon: IconHistory, desc: 'Hasil cek fisik & cek inspeksi' },
-  { id: 'service', label: 'Service Engine', icon: IconWrench, desc: 'Perawatan & jadwal' },
-  { id: 'pengaturan', label: 'Pengaturan', icon: IconSettings, desc: 'Koneksi sheet' },
+/* Navigasi dikelompokkan mengikuti 3 alur kerja pengguna:
+   1. Musim kemarau (irigasi jalan) → Catat Service engine (HM 250)
+   2. Musim hujan (engine ke bengkel) → Cek Inspeksi bulanan (N/T)
+   3. Workshop → Cek Fisik (A/B/C) */
+const NAV_GROUPS = [
+  {
+    judul: 'Utama',
+    items: [
+      { id: 'dashboard', label: 'Dashboard', icon: IconGauge, desc: 'Ringkasan & analitik' },
+    ],
+  },
+  {
+    judul: 'Musim Kemarau · Irigasi',
+    items: [
+      { id: 'service', label: 'Service Engine', icon: IconWrench, desc: 'Catat service · HM 250 · jadwal' },
+    ],
+  },
+  {
+    judul: 'Musim Hujan · Bengkel',
+    items: [
+      { id: 'inspeksi-bulanan', label: 'Cek Inspeksi', icon: IconCalendar, desc: 'Bulanan FS.01/FS.02 · N/T' },
+    ],
+  },
+  {
+    judul: 'Workshop',
+    items: [
+      /* ronde 22: tab "Inspeksi" & "Data Unit" digabung — satu menu, dua mode di dalamnya */
+      { id: 'inspeksi', label: 'Cek Fisik', icon: IconClipboard, desc: 'Workshop Maintenance · A/B/C' },
+      { id: 'riwayat', label: 'Riwayat', icon: IconHistory, desc: 'Hasil cek fisik & cek inspeksi' },
+    ],
+  },
+  {
+    judul: 'Sistem',
+    items: [
+      { id: 'pengaturan', label: 'Pengaturan', icon: IconSettings, desc: 'Koneksi sheet & sinkron' },
+    ],
+  },
 ]
+const NAV = NAV_GROUPS.flatMap((g) => g.items)
 
 /* label tombol aksi di header — dipisah per alur supaya tidak tertukar istilah */
 const AKSI_HEADER = {
@@ -33,21 +62,22 @@ function NavItem({ item, active, onClick }) {
     <button
       onClick={onClick}
       className={cx(
-        'group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition',
+        'group relative flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-all duration-200',
         active
-          ? 'bg-gradient-to-r from-teal-50 to-cyan-50/60 font-semibold text-teal-900 ring-1 ring-inset ring-teal-600/15'
-          : 'text-slate-600 hover:bg-slate-900/[0.04] hover:text-slate-900'
+          ? 'bg-gradient-to-r from-teal-600 to-cyan-600 font-semibold text-white shadow-[0_12px_24px_-12px_rgba(13,148,136,0.7)]'
+          : 'text-slate-600 hover:bg-teal-50/80 hover:text-teal-900 hover:shadow-[0_4px_12px_-8px_rgba(13,148,136,0.4)]'
       )}
     >
       {/* penanda menu aktif */}
-      {active && <span className="absolute left-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-r-full bg-gradient-to-b from-teal-500 to-cyan-500" aria-hidden="true" />}
-      <span className={cx('rounded-lg p-1.5 transition', active ? 'bg-teal-600 text-white shadow-[0_6px_14px_-8px_rgba(13,148,136,0.9)]' : 'bg-slate-900/[0.04] text-slate-500 group-hover:bg-teal-50 group-hover:text-teal-700')}>
+      {active && <span className="absolute left-0 top-1/2 h-7 w-[4px] -translate-y-1/2 rounded-r-full bg-white/90" aria-hidden="true" />}
+      <span className={cx('rounded-xl p-2 transition-all duration-200', active ? 'bg-white/20 text-white backdrop-blur-sm' : 'bg-slate-900/[0.04] text-slate-500 group-hover:bg-teal-600 group-hover:text-white group-hover:shadow-[0_6px_14px_-6px_rgba(13,148,136,0.7)]')}>
         <Icon size={16} />
       </span>
-      <span className="min-w-0">
-        <span className="block text-[13px] font-semibold leading-tight">{item.label}</span>
-        <span className="block truncate text-[10.5px] text-slate-500">{item.desc}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[13px] font-bold leading-tight">{item.label}</span>
+        <span className={cx('block truncate text-[10.5px]', active ? 'text-white/80' : 'text-slate-500')}>{item.desc}</span>
       </span>
+      {active && <span className="text-white/70 transition group-hover:translate-x-0.5"><IconChevron size={14} /></span>}
     </button>
   )
 }
@@ -120,23 +150,27 @@ export default function Shell({ children, route, navigate, sync, onSync, offline
       {/* area yang bisa digulir: penting untuk landscape HP / layar pendek */}
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:thin]">
         <div className="flex min-h-full flex-col">
-      <div className="px-3">
-        <p className="mb-1.5 flex items-center gap-1.5 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">
-          <span className="h-1 w-1 rounded-full bg-teal-500" aria-hidden="true" /> Menu
-        </p>
-        <nav className="space-y-1">
-          {NAV.map((item) => (
-            <NavItem
-              key={item.id}
-              item={item}
-              active={route === item.id}
-              onClick={() => {
-                navigate(item.id)
-                setOpen(false)
-              }}
-            />
-          ))}
-        </nav>
+      <div className="space-y-4 px-3 pt-1">
+        {NAV_GROUPS.map((g) => (
+          <div key={g.judul}>
+            <p className="mb-1.5 flex items-center gap-1.5 px-3 text-[9.5px] font-bold uppercase tracking-[0.16em] text-slate-400">
+              <span className="h-1 w-1 rounded-full bg-teal-500" aria-hidden="true" /> {g.judul}
+            </p>
+            <nav className="space-y-1">
+              {g.items.map((item) => (
+                <NavItem
+                  key={item.id}
+                  item={item}
+                  active={route === item.id}
+                  onClick={() => {
+                    navigate(item.id)
+                    setOpen(false)
+                  }}
+                />
+              ))}
+            </nav>
+          </div>
+        ))}
       </div>
 
       <div className="safe-bottom mt-auto space-y-3 p-3">

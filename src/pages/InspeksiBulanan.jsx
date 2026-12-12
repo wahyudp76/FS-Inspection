@@ -179,7 +179,7 @@ export default function InspeksiBulanan({ units = [], masterSiap = true, notify,
           <div className="min-w-0 flex-1">
             <h1 className="text-[15px] font-bold text-slate-900">Cek Inspeksi Bulanan</h1>
             <p className="text-[11px] leading-snug text-slate-600">
-              Tim Mekanik <span className="font-semibold">Field Support PG2</span> · tiap bulan selama musim irigasi ·
+              Tim Mekanik <span className="font-semibold">Field Support PG2</span> · tiap bulan saat engine berada di bengkel pada musim hujan ·
               formulir FS.01 (Pompa Sumur, {jumlahItem('mesin_sumur')} item) &amp; FS.02 (Engine + Pompa Lebung, {jumlahItem('engine_lebung')} item)
             </p>
             <p className="mt-0.5 text-[10.5px] text-slate-500">
