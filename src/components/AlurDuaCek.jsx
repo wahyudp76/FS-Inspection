@@ -2,8 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { cx } from '../lib/analytics'
 import { Bar } from './ui'
 import {
-  IconClipboard, IconCalendar, IconWrench, IconCheck, IconAlert, IconChevron,
-  IconUser, IconClock,
+  IconCalendar, IconWrench, IconCheck, IconAlert, IconChevron, IconClock,
 } from './icons'
 import { fetchInspeksiData, readInspeksiCache, ringkasInspeksi } from '../lib/inspeksi'
 import { templateUntuk } from '../lib/checklist'
@@ -16,7 +15,7 @@ const bulanSekarang = () => {
 }
 
 /**
- * Dua alur pekerjaan yang berbeda di satu ringkasan:
+ * Alur pengecekan pada ringkasan dashboard:
  *   1. Cek Fisik — tahunan, tim Workshop maintenance (parameter A/B/C, 92 kolom)
  *   2. Cek Inspeksi — bulanan, tim Mekanik Field Support PG2 (formulir FS.01/FS.02, N/T)
  * Ditaruh di Dashboard supaya pemisahannya kelihatan sejak layar pertama.
@@ -90,15 +89,57 @@ export default function AlurDuaCek({ data, records = [], navigate }) {
   return (
     <div className="card card-pad !py-3">
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        <p className="text-[12px] font-semibold text-slate-800">Dua alur pengecekan</p>
-        <span className="text-[9.5px] text-slate-500 sm:ml-auto">Cek Fisik = tahunan Workshop · Cek Inspeksi = bulanan Field Support</span>
+        <p className="text-[12px] font-semibold text-slate-800">Tiga alur perawatan</p>
+        <span className="text-[9.5px] text-slate-500 sm:ml-auto">Service saat irigasi · inspeksi bulanan · grading Workshop</span>
       </div>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid gap-2 lg:grid-cols-3">
+        <Kartu
+          aksen="#d97706"
+          ikon={IconWrench}
+          judul="Catat Service"
+          frekuensi="Musim kemarau · irigasi berjalan"
+          tim="Service engine"
+          kode="Jadwal berdasarkan HM dan rerata HM harian"
+          aktif
+          onClick={() => navigate('service')}
+        >
+          <p className="text-[11px] leading-relaxed text-slate-600">
+            Pantau jadwal, keterlambatan, dan riwayat service engine.
+          </p>
+          <p className="mt-2 text-[10px] font-semibold text-amber-700">Lihat analisis service →</p>
+        </Kartu>
+
+        <Kartu
+          aksen="#0d9488"
+          ikon={IconCalendar}
+          judul="Cek Inspeksi"
+          frekuensi="Bulanan · musim hujan"
+          tim="Mekanik Field Support PG2"
+          kode="FS.01 Pompa Sumur · FS.02 Engine & Pompa Lebung"
+          aktif
+          onClick={() => navigate('inspeksi-bulanan')}
+        >
+          {(memuat || (galat && !baris.length)) ? (
+            <p className="text-[11px] text-slate-500">{memuat ? 'Memuat data inspeksi…' : 'Data inspeksi belum tersedia.'}</p>
+          ) : <><div className="grid grid-cols-3 gap-1.5">
+            <Angka label={`Sudah ${bulan}`} nilai={`${r.sudah}/${r.totalUnit}`} warna="#0d9488" />
+            <Angka label="Belum" nilai={r.belum} warna={r.belum ? '#f59e0b' : '#10b981'} />
+            <Angka label="Temuan (T)" nilai={r.temuanBulanIni} warna={r.temuanBulanIni ? '#f43f5e' : '#10b981'} />
+          </div>
+          <div className="mt-1.5">
+            <Bar value={r.persen} color={r.persen >= 80 ? '#10b981' : r.persen >= 40 ? '#f59e0b' : '#f43f5e'} height={5} />
+          </div>
+          <p className="mt-1 flex items-center gap-1 text-[10px] text-slate-500">
+            {galat ? <><IconAlert size={10} className="text-amber-600" /> Menampilkan data tersimpan · </> : <IconCheck size={10} className="text-emerald-600" />}
+            {r.totalInspeksi} inspeksi tercatat · {r.persen}% cakupan bulan ini
+          </p></>}
+        </Kartu>
+
         <Kartu
           aksen="#0ea5e9"
           ikon={IconWrench}
           judul="Cek Fisik"
-          frekuensi="Tahunan"
+          frekuensi="Grading komponen"
           tim="tim Workshop maintenance"
           kode="parameter A/B/C · 92 kolom sheet"
           aktif
@@ -113,31 +154,6 @@ export default function AlurDuaCek({ data, records = [], navigate }) {
             <IconClock size={10} />
             {fisik.terakhir ? `Terakhir ${fisik.terakhir}` : 'belum ada sesi'}
             {fisik.petugas ? ` · ${fisik.petugas}` : ''}
-          </p>
-        </Kartu>
-
-        <Kartu
-          aksen="#0d9488"
-          ikon={IconCalendar}
-          judul="Cek Inspeksi"
-          frekuensi="Bulanan (musim irigasi)"
-          tim="Mekanik Field Support PG2"
-          kode="FS.01 Pompa Sumur · FS.02 Engine & Pompa Lebung"
-          aktif
-          onClick={() => navigate('inspeksi-bulanan')}
-        >
-          <div className="grid grid-cols-3 gap-1.5">
-            <Angka label={`Sudah ${bulan}`} nilai={`${r.sudah}/${r.totalUnit}`} warna="#0d9488" />
-            <Angka label="Belum" nilai={r.belum} warna={r.belum ? '#f59e0b' : '#10b981'} />
-            <Angka label="Temuan (T)" nilai={r.temuanBulanIni} warna={r.temuanBulanIni ? '#f43f5e' : '#10b981'} />
-          </div>
-          <div className="mt-1.5">
-            <Bar value={r.persen} color={r.persen >= 80 ? '#10b981' : r.persen >= 40 ? '#f59e0b' : '#f43f5e'} height={5} />
-          </div>
-          <p className="mt-1 flex items-center gap-1 text-[10px] text-slate-500">
-            {memuat ? <><IconClock size={10} /> memuat…</> : galat && !baris.length
-              ? <><IconAlert size={10} className="text-amber-600" /> sheet belum terbaca</>
-              : <><IconCheck size={10} className="text-emerald-600" /> {r.totalInspeksi} inspeksi tercatat · {r.persen}% cakupan bulan ini</>}
           </p>
         </Kartu>
       </div>

@@ -25,10 +25,11 @@ body {
   @apply bg-ink-950 text-slate-700 font-sans antialiased;
   background-color: var(--paper);
   background-image:
-    radial-gradient(760px 420px at 8% -8%, rgba(13, 148, 136, 0.13), transparent 62%),
-    radial-gradient(680px 380px at 96% 2%, rgba(8, 145, 178, 0.11), transparent 60%),
-    radial-gradient(720px 460px at 62% 108%, rgba(16, 185, 129, 0.10), transparent 66%),
-    linear-gradient(to bottom, #f7fbfb, #eef4f4 60%, #eaf1f2);
+    radial-gradient(900px 520px at 6% -10%, rgba(13, 148, 136, 0.16), transparent 62%),
+    radial-gradient(760px 440px at 98% 0%, rgba(8, 145, 178, 0.14), transparent 60%),
+    radial-gradient(820px 520px at 58% 112%, rgba(16, 185, 129, 0.12), transparent 66%),
+    radial-gradient(520px 320px at 88% 88%, rgba(245, 158, 11, 0.06), transparent 70%),
+    linear-gradient(to bottom, #f8fcfc, #eef5f5 55%, #e9f1f2);
   background-attachment: fixed;
 }
 
@@ -52,44 +53,77 @@ body::before {
 ::-webkit-scrollbar-thumb:hover { background: #a8c2c6; background-clip: content-box; }
 
 @layer components {
-  /* ---------------- Kartu: putih, garis teal tipis, aksen atas ---------------- */
+  /* ---------------- Kartu modern: putih kaca, sudut besar, bayangan lembut ---------------- */
   .card {
-    @apply relative rounded-2xl border border-slate-900/[0.09] bg-white/90 shadow-card backdrop-blur-sm;
+    @apply relative rounded-[20px] border border-slate-900/[0.08] bg-white/95 shadow-card backdrop-blur-md transition-all duration-300;
   }
   /* aksesori: garis gradasi teal→cyan di tepi atas kartu */
   .card::before {
     content: '';
     position: absolute;
     inset: 0 0 auto 0;
-    height: 2px;
-    border-radius: 1rem 1rem 0 0;
-    background: linear-gradient(90deg, rgba(13, 148, 136, 0.55), rgba(8, 145, 178, 0.35) 45%, rgba(16, 185, 129, 0) 85%);
-    opacity: 0.85;
+    height: 3px;
+    border-radius: 20px 20px 0 0;
+    background: linear-gradient(90deg, rgba(13, 148, 136, 0.65), rgba(8, 145, 178, 0.45) 45%, rgba(16, 185, 129, 0.15) 85%);
+    opacity: 0.9;
     pointer-events: none;
   }
   .card-pad { @apply p-4 sm:p-5; }
-  .card-title { @apply text-[13px] font-semibold tracking-wide text-slate-800; }
-  .card-sub { @apply text-[11px] text-slate-500; }
+  .card-title { @apply text-[13px] font-bold tracking-wide text-slate-800; }
+  .card-sub { @apply text-[11px] leading-relaxed text-slate-500; }
 
   .card:hover { @apply shadow-lift; }
 
+  /* kartu grafik: sedikit lebih padat, tanpa angkat saat hover agar grafik stabil */
+  .chart-card { @apply overflow-hidden; }
+  .chart-card:hover { transform: none; }
+
+  /* hero modern: gradasi teal gelap dengan pola grid halus */
+  .hero {
+    @apply relative overflow-hidden rounded-[24px] border border-teal-900/20 text-white shadow-[0_24px_48px_-24px_rgba(13,60,60,0.45)];
+    background:
+      radial-gradient(600px 280px at 12% -20%, rgba(45, 212, 191, 0.35), transparent 60%),
+      radial-gradient(520px 260px at 92% 10%, rgba(34, 211, 238, 0.28), transparent 62%),
+      linear-gradient(135deg, #0f766e 0%, #0d9488 42%, #0891b2 100%);
+  }
+  .hero::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.07) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.07) 1px, transparent 1px);
+    background-size: 28px 28px;
+    mask-image: radial-gradient(720px 320px at 30% 0%, #000 0%, transparent 75%);
+    pointer-events: none;
+  }
+
+  /* kaca untuk panel di atas hero */
+  .glass {
+    @apply rounded-2xl border border-white/25 bg-white/15 backdrop-blur-md;
+  }
+
   /* ---------------- Chip & badge ---------------- */
   .chip {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-teal-700/20 bg-teal-50/80 px-2.5 py-1 text-[11px] font-medium text-teal-800;
+    @apply inline-flex items-center gap-1.5 rounded-full border border-teal-700/20 bg-teal-50/90 px-2.5 py-1 text-[11px] font-semibold text-teal-800 shadow-[0_1px_2px_rgba(13,60,60,0.05)];
+  }
+  .season-badge {
+    @apply inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wider;
   }
 
   /* ---------------- Tombol ---------------- */
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-[13px] font-semibold transition
-           focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:opacity-50 disabled:pointer-events-none;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-[13px] font-semibold transition-all duration-200
+           focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:opacity-50 disabled:pointer-events-none active:scale-[0.98];
   }
   .btn-primary {
-    @apply btn bg-gradient-to-b from-teal-500 to-teal-600 text-white hover:from-teal-400 hover:to-teal-500
-           shadow-[0_10px_24px_-14px_rgba(13,148,136,0.9)];
+    @apply btn text-white shadow-[0_12px_28px_-12px_rgba(13,148,136,0.85)];
+    background: linear-gradient(135deg, #0f766e 0%, #0f766e 55%, #0e7490 100%);
   }
+  .btn-primary:hover { filter: brightness(1.06) saturate(1.05); transform: translateY(-1px); }
   .btn-ghost {
-    @apply btn border border-slate-900/[0.12] bg-white text-slate-700 shadow-[0_1px_2px_rgba(15,42,46,0.05)]
-           hover:border-teal-600/30 hover:bg-teal-50/70 hover:text-teal-800;
+    @apply btn border border-slate-900/[0.12] bg-white/90 text-slate-700 shadow-[0_1px_3px_rgba(15,42,46,0.06)] backdrop-blur-sm
+           hover:border-teal-600/35 hover:bg-teal-50/80 hover:text-teal-800 hover:shadow-[0_6px_16px_-10px_rgba(13,148,136,0.5)];
   }
   .btn-danger { @apply btn border border-rose-600/25 bg-rose-50 text-rose-700 hover:bg-rose-100; }
 
@@ -154,17 +188,27 @@ body::before {
 .row-striped:nth-child(even) { background: rgba(13, 148, 136, 0.035); }
 .row-striped:hover { background: rgba(13, 148, 136, 0.07); }
 
-/* recharts tweaks (mode terang) */
-.recharts-cartesian-axis-tick text { fill: #64748b; font-size: 11px; }
-.recharts-legend-item-text { color: #475569 !important; font-size: 11px; }
+/* recharts tweaks (mode terang, modern) */
+.recharts-cartesian-axis-tick text { fill: #64748b; font-size: 11px; font-weight: 500; }
+.recharts-legend-item-text { color: #475569 !important; font-size: 11px; font-weight: 500; }
 .recharts-default-tooltip {
-  background: #ffffff !important;
+  background: rgba(255,255,255,0.96) !important;
   border: 1px solid rgba(13, 148, 136, 0.22) !important;
-  border-radius: 12px !important;
-  box-shadow: 0 18px 34px -22px rgba(15, 42, 46, 0.55) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 20px 40px -20px rgba(15, 42, 46, 0.45), 0 4px 12px -6px rgba(15,42,46,0.15) !important;
+  backdrop-filter: blur(8px);
+  padding: 10px 12px !important;
 }
-.recharts-tooltip-label { color: #0f172a !important; font-weight: 600; }
+.recharts-tooltip-label { color: #0f172a !important; font-weight: 700; font-size: 12px; }
 .recharts-cartesian-grid line { stroke: rgba(15, 42, 46, 0.07); }
+.recharts-bar-rectangle { transition: opacity .2s; }
+.recharts-bar-rectangle:hover { opacity: .88; }
+.recharts-sector { transition: opacity .2s; }
+.recharts-sector:hover { opacity: .9; }
+
+/* garis aksen modern untuk judul seksi */
+.section-title { @apply flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.14em] text-slate-500; }
+.section-title::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(13,148,136,0.25), transparent); }
 
 @media print {
   body { background: #fff; color: #000; }

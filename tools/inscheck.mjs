@@ -8,7 +8,7 @@
  *   4. simpan (aksi `insrecord`) menambah baris sheet dengan N/T yang benar
  *   5. riwayat & filter “Belum” bekerja
  *   6. tampilan HP: dialog di dalam viewport, tombol ≥44 px, tanpa geser samping
- *   7. Dashboard memuat blok “Dua alur pengecekan”
+ *   7. Dashboard memuat blok “Tiga alur perawatan”
  *
  * Butuh mock: MASTER=1 TESTHOOK=1 SVC_DIR=data2/tmp_svc node tools/mockapi.mjs
  *   BASE=http://127.0.0.1:5199 EP=http://127.0.0.1:8111/exec node tools/inscheck.mjs
@@ -63,7 +63,7 @@ const jalankan = async () => {
   /* ---------- 1. dashboard: dua alur ---------- */
   await p.goto(`${BASE}/#/dashboard`, { waitUntil: 'domcontentloaded' })
   await p.waitForTimeout(2600)
-  cek(await p.locator('text=Dua alur pengecekan').count() === 1, 'Dashboard menampilkan blok “Dua alur pengecekan”')
+  cek(await p.locator('text=Tiga alur perawatan').count() === 1, 'Dashboard menampilkan blok “Tiga alur perawatan”')
   const menu = await p.$$eval('nav button', (bs) => bs.map((x) => (x.innerText || '').trim().split('\n')[0]))
   cek(menu.includes('Cek Fisik') && menu.includes('Cek Inspeksi') && menu.includes('Service Engine'),
     'menu memisahkan Cek Fisik, Cek Inspeksi, dan tetap memuat Service Engine', menu.join(' · '))

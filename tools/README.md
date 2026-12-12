@@ -186,6 +186,6 @@ BASE=http://127.0.0.1:5199 EP=http://127.0.0.1:8111/exec node tools/inscheck.mjs
 ```
 
 27 pemeriksaan: menu terpisah (Cek Fisik / Cek Inspeksi / Service Engine), blok
-“Dua alur pengecekan” di Dashboard, formulir **40 item** (FS.01 Pompa Sumur) dan
+“Tiga alur perawatan” di Dashboard, formulir **40 item** (FS.01 Pompa Sumur) dan
 **53 item** (FS.02 Engine + Pompa Lebung), penyimpanan N/T ke sheet, riwayat,
 filter “Belum”, tampilan HP (dialog dalam viewport, tombol ≥44 px), nol error JS.

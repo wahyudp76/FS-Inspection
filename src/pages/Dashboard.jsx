@@ -6,7 +6,7 @@ import {
 } from '../lib/analytics'
 import { daysAgoWIB } from '../lib/time'
 import { Card, CardHeader, Kpi, Bar, KondisiPill, StatusPill, Empty, Segmented, ScoreRing, GradePill } from '../components/ui'
-import { Donut, WilayahChart, IssuesBar, GroupRadar, TrendChart, ScoreHistogramSplit, TipBox } from '../components/charts'
+import { Donut, WilayahChart, IssuesBar, GroupRadar, TrendChart, ScoreHistogramSplit, GradeStack, TipBox } from '../components/charts'
 import BucketModal from '../components/BucketModal'
 import Tunda from '../components/Tunda'
 import DetailDrawer from './UnitsDetail'
@@ -118,6 +118,13 @@ export default function Dashboard({ data, records, navigate, onRepairAll, repair
 
   return (
     <div className="space-y-4">
+      <section className="hero px-5 py-5 sm:px-7 sm:py-6" aria-labelledby="dashboard-intro">
+        <div className="relative z-10 max-w-3xl">
+          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-teal-100">FS Inspection · Ringkasan operasional</p>
+          <h2 id="dashboard-intro" className="mt-2 text-xl font-bold tracking-tight sm:text-2xl">Pantau kondisi aset, rencanakan perawatan.</h2>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/90">Pahami kondisi mesin dan irrigator melalui hasil cek fisik, lalu akses service engine dan inspeksi bulanan sesuai kebutuhan operasional.</p>
+        </div>
+      </section>
       {/* ---------------- filter bar ---------------- */}
       <div className="flex flex-wrap items-center gap-2">
         <Segmented
@@ -229,6 +236,38 @@ export default function Dashboard({ data, records, navigate, onRepairAll, repair
 
       {/* ---------------- dua alur: cek fisik (Workshop) vs cek inspeksi (FS) ---------------- */}
       <AlurDuaCek data={data} records={records} navigate={navigate} />
+
+      <Card className="chart-card">
+        <CardHeader title="Komposisi Grade Komponen" sub="Perbandingan hasil A/B/C pada master unit sesuai filter tipe. Persentase dihitung dari komponen yang memiliki grade." icon={<IconGauge size={15} />} />
+        <div className="grid items-center gap-3 px-4 pb-4 pt-3 lg:grid-cols-[minmax(0,1fr)_minmax(220px,0.7fr)] sm:px-5">
+          {sum.a + sum.b + sum.c > 0 ? (
+            <div role="img" aria-label="Grafik persentase grade komponen berdasarkan jenis unit; rincian angka tersedia di samping grafik.">
+              <Tunda className="min-h-[200px]"><GradeStack data={[
+                ...(tipe !== 'Irrigator' ? [{ label: 'Mesin', a: sumMesin.a, b: sumMesin.b, c: sumMesin.c }] : []),
+                ...(tipe !== 'Mesin' ? [{ label: 'Irrigator', a: sumIrr.a, b: sumIrr.b, c: sumIrr.c }] : []),
+              ]} height={200} /></Tunda>
+            </div>
+          ) : <p className="py-8 text-sm text-slate-500">Belum ada grade komponen untuk ditampilkan.</p>}
+          <div className="space-y-3" aria-label="Rincian grade komponen">
+            {[
+              { label: 'A · Baik', value: sum.a, color: '#16a34a' },
+              { label: 'B · Perlu perhatian', value: sum.b, color: '#d97706' },
+              { label: 'C · Rusak', value: sum.c, color: '#e11d48' },
+            ].map((grade) => (
+              <div key={grade.label}>
+                <div className="mb-1 flex items-center justify-between gap-2 text-xs">
+                  <span className="font-semibold text-slate-700">{grade.label}</span>
+                  <span className="text-slate-600">{grade.value.toLocaleString('id-ID')} · {pct(grade.value, sum.a + sum.b + sum.c)}%</span>
+                </div>
+                <div className="h-[7px] overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
+                  <div className="h-full rounded-full" style={{ width: `${sum.a + sum.b + sum.c ? (grade.value / (sum.a + sum.b + sum.c)) * 100 : 0}%`, background: grade.color }} />
+                </div>
+              </div>
+            ))}
+            <p className="text-[11px] leading-relaxed text-slate-500">Total { (sum.a + sum.b + sum.c).toLocaleString('id-ID') } komponen ber-grade · Grafik membandingkan proporsi, bukan jumlah unit.</p>
+          </div>
+        </div>
+      </Card>
 
       {/* ---------------- insight banner ---------------- */}
       <div className="card card-pad flex flex-col gap-2 border-l-2 border-l-brand/70 sm:flex-row sm:flex-wrap sm:items-center">
