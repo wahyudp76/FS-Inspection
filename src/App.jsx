@@ -53,6 +53,7 @@ export default function App() {
   const [toast, setToast] = useState(null)
   const [quickOpen, setQuickOpen] = useState(false)
   const [svcSignal, setSvcSignal] = useState(0)
+  const [monthlySignal, setMonthlySignal] = useState(0)
   /* status “Repair All” (memperbaiki sheet langsung dari banner/panel) */
   const [repairing, setRepairing] = useState(false)
   const [repairHasil, setRepairHasil] = useState(null)
@@ -187,7 +188,9 @@ export default function App() {
       if (lap.service.data) setServiceSync({ data: lap.service.data, at: new Date().toISOString() })
       setSyncLaporan(lap)
       setSync({ syncing: false, syncedAt: lap.selesai, offline: lap.offline })
-      setToast({ type: 'success', message: `Repair All selesai (${(hasil.ms / 1000).toFixed(1).replace('.', ',')} dtk): ${hasil.ringkas}` })
+      setToast(hasil.gagal?.length
+        ? { type: 'error', message: `Repair All hanya selesai sebagian. ${hasil.gagal.join(' · ')}. Periksa spreadsheet sebelum mencoba lagi.` }
+        : { type: 'success', message: `Repair All selesai (${(hasil.ms / 1000).toFixed(1).replace('.', ',')} dtk): ${hasil.ringkas}` })
       return hasil
     } catch (e) {
       setToast({ type: 'error', message: `Repair All gagal: ${e.message}` })
@@ -301,6 +304,7 @@ export default function App() {
             masterSiap={!!(data.mesin || []).length}
             notify={notify}
             bukaFormAwal={params?.kode || ''}
+            pilihUnitSignal={monthlySignal}
           />
         )
       case 'riwayat':
@@ -354,7 +358,7 @@ export default function App() {
     }
     })()
     return <Suspense fallback={<MemuatHalaman />}>{isi}</Suspense>
-  }, [route, params, data, records, allRecords, demo, toggleDemo, navigate, doSync, doRepairAll, repairing, sync.syncing, handleSubmitted, handleUpdated, handleDeleted, notify, svcSignal, serviceSync])
+  }, [route, params, data, records, allRecords, demo, toggleDemo, navigate, doSync, doRepairAll, repairing, sync.syncing, handleSubmitted, handleUpdated, handleDeleted, notify, svcSignal, monthlySignal, serviceSync])
 
   return (
     <Shell
@@ -370,8 +374,7 @@ export default function App() {
            Cek Inspeksi → pilih unit di daftar cakupan (formulir FS.01/FS.02),
            halaman lain  → pop-up cek fisik (parameter A/B/C) */
         if (route === 'inspeksi-bulanan') {
-          navigate('inspeksi-bulanan')
-          document.getElementById('daftar-cakupan')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          setMonthlySignal((n) => n + 1)
           return
         }
         try { localStorage.setItem('fsi:inspeksi-mode', 'form') } catch (e) {}

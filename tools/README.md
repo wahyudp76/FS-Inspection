@@ -185,7 +185,18 @@ VITE_APPS_SCRIPT_URL=http://127.0.0.1:8111/exec npx vite --port 5199 --host 0.0.
 BASE=http://127.0.0.1:5199 EP=http://127.0.0.1:8111/exec node tools/inscheck.mjs
 ```
 
-27 pemeriksaan: menu terpisah (Cek Fisik / Cek Inspeksi / Service Engine), blok
+29 pemeriksaan: menu terpisah (Cek Fisik / Cek Inspeksi / Service Engine), aksi header dari riwayat dan scroll ke daftar unit, blok
 “Tiga alur perawatan” di Dashboard, formulir **40 item** (FS.01 Pompa Sumur) dan
 **53 item** (FS.02 Engine + Pompa Lebung), penyimpanan N/T ke sheet, riwayat,
 filter “Belum”, tampilan HP (dialog dalam viewport, tombol ≥44 px), nol error JS.
+
+## Regresi antrean dan deduplikasi service
+
+```bash
+node tools/queue-regression.mjs
+node tools/service-idempotency-test.mjs
+```
+
+Keduanya menggunakan storage dan spreadsheet mock terisolasi, tidak menulis ke
+sheet produksi. Audit browser dan perbandingan data perlu fixture serta endpoint
+mock seperti dijelaskan di atas; jangan arahkan pengujian tulis ke produksi.

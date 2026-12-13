@@ -24,3 +24,4 @@ Perintah lengkap ada di [`../tools/README.md`](../tools/README.md). Ringkasnya:
 server tiruan Apps Script (`tools/mockapi.mjs`) + Vite, lalu
 `BASE=… EP=… node tools/<alat>.mjs`. Untuk memeriksa deployment produksi
 (hanya aksi baca): `EP=<url exec> node tools/livedeploy.mjs`.
+| [`AUDIT-2026-12-12.md`](AUDIT-2026-12-12.md) | audit sinkronisasi, antrean offline, stabilitas, tampilan dan tombol dengan fixture sintetis; batasan verifikasi sheet produksi |

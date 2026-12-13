@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { cx, scoreOf, kondisiOf, pct, groupOfComponent, fmtDateTime, latestByUnit, clamp } from '../lib/analytics'
 import { GRADES, gradeMeta, isConfigured, getAutoSyncMaster, TARGET_SHEET, kondisiMeta, bacaLS, tulisLS } from '../lib/config'
-import { submitInspection, syncMaster } from '../lib/api'
+import { makeClientId, submitInspection, syncMaster } from '../lib/api'
 import { Card, CardHeader, Bar, GradePill, KondisiPill, StatusPill, ScoreRing, Empty, Segmented, Toast, MultiSelect } from '../components/ui'
 import {
   IconSearch, IconCheck, IconX, IconClipboard, IconChevronDown, IconChevron, IconAlert, IconExternal,
@@ -161,7 +161,7 @@ export default function Inspect({ data, records, onSubmitted, navigate, initial,
       total: s.total,
       skor: s.score,
       kondisi: kondisiOf(s.score, unit.status),
-      clientId: `FSI-${Date.now()}`,
+      clientId: makeClientId(),
     }
     try {
       const rec = await submitInspection(payload)

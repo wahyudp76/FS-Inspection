@@ -21,7 +21,15 @@ try {
   assert.ok(html.includes('Memuat data inspeksi'), 'Data inspeksi yang belum termuat tidak ditampilkan sebagai nol')
   const empty = render({ ...data, mesin: [], irrigator: [] })
   assert.ok(empty.includes('Belum ada grade komponen untuk ditampilkan.'), 'Keadaan tanpa data grade harus jelas')
-  console.log('Dashboard: alur, total grade, dan keadaan kosong lulus.')
+  const duplicate = render({ ...data,
+    mesin: [{ ...data.mesin[0], kode: 'UJI-SAMA', spec: 'MESIN-UJI' }],
+    irrigator: [{ ...data.irrigator[0], kode: 'UJI-SAMA', spec: 'IRR-UJI' }],
+  })
+  const rows = [...duplicate.matchAll(/<tr\b[^>]*>[\s\S]*?<\/tr>/g)].map((m) => m[0])
+  assert.ok(rows.some((row) => row.includes('MESIN-UJI') && row.includes('Mesin')), 'unit mesin harus memakai tipe Mesin')
+  assert.ok(rows.some((row) => row.includes('IRR-UJI') && row.includes('Irrigator')), 'kode sama lintas tipe harus tetap dikenali sebagai Irrigator')
+  assert.ok(duplicate.includes('>Status</th>'), 'kolom status tidak boleh diberi judul Wilayah')
+  console.log('Dashboard: alur, total grade, keadaan kosong dan identitas unit lulus.')
 } finally {
   await server.close()
 }

@@ -109,11 +109,11 @@ export async function syncAll({ onTahap, tulisMaster = false, paksa = tulisMaste
   try {
     const q = await flushQueue()
     laporan.kirim = {
-      ok: !q.failed,
+      ok: !q.failed && !q.remaining,
       terkirim: q.sent || 0,
       gagal: q.failed || 0,
       sisa: q.remaining || 0,
-      error: q.failed ? `${q.failed} baris gagal terkirim` : '',
+      error: q.failed ? `${q.failed} baris gagal terkirim · ${q.remaining} antrean tersisa` : q.remaining ? `${q.remaining} antrean tersisa` : '',
     }
     lapor('kirim', laporan.kirim.ok, laporan.kirim.error)
   } catch (e) {
@@ -237,11 +237,11 @@ export function ringkasSync(laporan) {
   else if (laporan.tulis && !laporan.tulis.ok && !laporan.tulis.dilewati) bagian.push(`ringkasan master gagal ditulis${laporan.tulis.error ? ` (${laporan.tulis.error})` : ''}`)
   if (laporan.master.ok) bagian.push(`master ${nf.format(laporan.master.unit)} unit (dibaca ulang)`)
   if (laporan.riwayat.ok) bagian.push(`${nf.format(laporan.riwayat.jumlah)} cek fisik`)
-  if (laporan.service.ok) bagian.push(`${nf.format(laporan.service.log)} service`)
+  if (laporan.service.ok && !laporan.service.dilewati) bagian.push(`${nf.format(laporan.service.log)} service`)
   const detik = (laporan.ms / 1000).toFixed(1).replace('.', ',')
   /* tahap “tulis” yang gagal TIDAK menghalangi data terbaca — jangan samakan
      dengan kegagalan yang membuat layar kosong. */
-  const gagal = TAHAP_SYNC.filter((t) => laporan[t.id] && !laporan[t.id].ok).map((t) => t.judul)
+  const gagal = TAHAP_SYNC.filter((t) => laporan[t.id] && !laporan[t.id].ok && !laporan[t.id].dilewati).map((t) => t.judul)
   const hanyaTulis = gagal.length === 1 && laporan.tulis && !laporan.tulis.ok
   if (gagal.length && hanyaTulis) {
     return `Sinkron selesai (${detik} dtk): ${bagian.filter((b) => !b.startsWith('ringkasan master gagal')).join(' · ') || 'tidak ada data'} · ringkasan master dilewati — ${pesanTulis(laporan.tulis.error)}`

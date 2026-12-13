@@ -20,6 +20,8 @@ const cek = (nama, ok, info = '') => {
   console.log(`${ok ? '✅' : '❌'} ${nama}${info ? ' — ' + info : ''}`)
 }
 const angka = (v) => Number(String(v == null ? '' : v).replace(/[\s\u00a0]/g, '').replace(/\./g, '').replace(',', '.')) || 0
+// Skor berkisar 0–100, sehingga titik tunggal adalah desimal, bukan pemisah ribuan.
+const angkaSkor = (v) => Number(String(v == null ? '' : v).replace(/[\s\u00a0]/g, '').replace(',', '.')) || 0
 
 const rows = parseCSV(fs.readFileSync(path.join(DATA_DIR, 'di.csv'), 'utf8')).filter((r) => r.some((v) => v !== ''))
 const header = rows[0].map((h) => String(h).trim())
@@ -82,7 +84,7 @@ for (const rec of recs) {
       contoh += ` ${k} ${rec.id}: ${rec[k]} vs ${row[ix]}`
     }
   }
-  if (Math.abs(Number(rec.skor) - angka(row[iSkor])) > 0.05) { bedaRingkas++; contoh += ` skor ${rec.id}: ${rec.skor} vs ${row[iSkor]}` }
+  if (Math.abs(Number(rec.skor) - angkaSkor(row[iSkor])) > 0.05) { bedaRingkas++; contoh += ` skor ${rec.id}: ${rec.skor} vs ${row[iSkor]}` }
   if (String(rec.kondisi || '') !== String(row[iKond]).trim()) { bedaRingkas++; contoh += ` kondisi ${rec.id}: ${rec.kondisi} vs ${row[iKond]}` }
 
   for (const nm of blokKomponen[tipe] || []) {

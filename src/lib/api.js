@@ -16,21 +16,32 @@ const readCache = () => {
     return { records: [], syncedAt: null }
   }
 }
+// Pending records are the only copy of offline inspections: never strip their
+// components or silently evict them to make room for a history cache.
 const writeCache = (data) => {
   try {
     localStorage.setItem(LS_CACHE, JSON.stringify(data))
+    return 'full'
   } catch {
-    /* kuota penuh: simpan versi ringkas (tanpa komponen) supaya UI tetap terisi */
     try {
-      const slim = {
-        records: (data.records || []).slice(0, 400).map(({ komponen, ...r }) => r),
-        syncedAt: data.syncedAt,
-      }
-      localStorage.setItem(LS_CACHE, JSON.stringify(slim))
+      const records = data.records || []
+      const pending = records.filter((r) => r.pending)
+      const history = records.filter((r) => !r.pending).slice(0, 400)
+        .map(({ komponen, ...r }) => r)
+      localStorage.setItem(LS_CACHE, JSON.stringify({ records: [...pending, ...history], syncedAt: data.syncedAt }))
+      // A partial cache cannot be paired with the server's full-history revision.
+      try { localStorage.removeItem(LS_REV) } catch { /* optional cache */ }
+      return 'slim'
     } catch {
-      /* menyerah dengan tenang */
+      return false
     }
   }
+}
+
+const limitHistory = (records, limit = 800) => {
+  const pending = records.filter((r) => r.pending)
+  const history = records.filter((r) => !r.pending)
+  return [...pending, ...history.slice(0, Math.max(0, limit - pending.length))]
 }
 
 const readRev = () => {
@@ -90,7 +101,11 @@ async function post(body, timeoutMs = 25000) {
     } catch {
       throw new Error('Respon server bukan JSON. Pastikan Web App di-deploy sebagai "Anyone".')
     }
-    if (!json.ok) throw new Error(json.error || 'Permintaan gagal')
+    if (!json.ok) {
+      const error = new Error(json.error || 'Permintaan gagal')
+      error.apiError = true
+      throw error
+    }
     return json
   } finally {
     clearTimeout(t)
@@ -105,15 +120,16 @@ export async function postApi(body, timeoutMs = 25000) {
 /** Simpan hasil inspeksi ke antrean lokal (mode offline / endpoint belum diatur) */
 export function queueLocal(payload) {
   const cache = readCache()
+  const clientId = payload.clientId || makeClientId()
   const record = {
     ...payload,
-    clientId: payload.clientId || makeClientId(),
-    id: `LOCAL-${Date.now()}`,
+    clientId,
+    id: `LOCAL-${clientId}`,
     timestamp: new Date().toISOString(),
     pending: true,
   }
-  cache.records = [record, ...(cache.records || [])].slice(0, 800)
-  writeCache(cache)
+  cache.records = limitHistory([record, ...(cache.records || [])])
+  if (!writeCache(cache)) throw new Error('Penyimpanan lokal penuh atau tidak tersedia. Cek fisik belum tersimpan; jangan tutup formulir.')
   return record
 }
 
@@ -128,7 +144,7 @@ export async function submitInspection(payload) {
   const json = await post({ action: 'submit', payload: body })
   const cache = readCache()
   const record = json.record || { ...payload, id: `LOCAL-${Date.now()}`, timestamp: new Date().toISOString() }
-  cache.records = [record, ...(cache.records || []).filter((r) => !(r.pending && r.kode === payload.kode && r.tanggal === payload.tanggal))].slice(0, 800)
+  cache.records = limitHistory([record, ...(cache.records || []).filter((r) => !(r.pending && r.clientId && r.clientId === body.clientId))])
   cache.syncedAt = new Date().toISOString()
   writeCache(cache)
   return record
@@ -136,8 +152,7 @@ export async function submitInspection(payload) {
 
 /** Kirim ulang semua inspeksi yang masih pending di antrean lokal */
 export async function flushQueue() {
-  const cache = readCache()
-  const pending = (cache.records || []).filter((r) => r.pending)
+  const pending = (readCache().records || []).filter((r) => r.pending)
   if (!pending.length || !getEndpoint()) return { sent: 0, failed: pending.length, remaining: pending.length }
   let sent = 0, failed = 0, streak = 0
   for (const rec of pending) {
@@ -146,23 +161,24 @@ export async function flushQueue() {
       delete clean.pending
       delete clean.id
       const json = await post({ action: 'submit', payload: clean })
+      const saved = json.record || clean
+      // Re-read after awaiting the network so a newly queued inspection is not lost.
+      const cache = readCache()
+      cache.records = (cache.records || []).map((r) => {
+        const same = rec.clientId ? r.clientId === rec.clientId : r.id === rec.id
+        return r.pending && same ? { ...saved, id: saved.id || r.id, clientId: clean.clientId, pending: false } : r
+      })
+      if (!writeCache(cache)) throw new Error('Tidak dapat memperbarui antrean lokal')
       sent++
       streak = 0
-      const saved = json.record || clean
-      cache.records = cache.records.map((r) =>
-        r.id === rec.id
-          ? { ...saved, id: saved.id || r.id, clientId: clean.clientId, pending: false }
-          : r
-      )
     } catch (e) {
       failed++
       streak++
-      /* endpoint mati / jaringan hilang: jangan buang waktu mencoba 20 kali */
       if (streak >= 2) break
     }
   }
-  writeCache(cache)
-  return { sent, failed, remaining: failed }
+  const remaining = (readCache().records || []).filter((r) => r.pending).length
+  return { sent, failed, remaining }
 }
 
 export const pendingCount = () => (readCache().records || []).filter((r) => r.pending).length
@@ -174,14 +190,15 @@ export async function fetchHistory({ silent = false, force = false } = {}) {
     return { records: sortRecords(c.records || []), syncedAt: c.syncedAt, offline: true }
   }
   try {
-    const cached = readCache()
-    const local = cached.records || []
-    const pending = local.filter((r) => r.pending)
     /* rev = sidik jari isi sheet terakhir; bila tak berubah, cukup minta konfirmasi murah.
        `force` (tombol Sinkron) SELALU menarik penuh: pengguna menekan Sinkron
        karena percaya datanya sudah berubah, jadi jangan pernah menjawab “tidak berubah”. */
     const rev = force ? '' : readRev()
     const json = await post({ action: 'history', payload: { rev } }, 30000)
+    // Inspections may have been queued while the request was in flight.
+    const cached = readCache()
+    const local = cached.records || []
+    const pending = local.filter((r) => r.pending)
 
     if (json.unchanged && local.length) {
       const syncedAt = new Date().toISOString()
@@ -208,12 +225,12 @@ export async function fetchHistory({ silent = false, force = false } = {}) {
         error: 'Sheet “Data Inspeksi” terbaca kosong — data lama di perangkat tetap dipakai.',
       }
     }
-    writeRev(json.rev || '')
     /* buang pending yang ternyata SUDAH masuk sheet (clientId sama) → tidak dobel di layar */
     const serverIds = new Set(fresh.map((r) => r.clientId || r.id).filter(Boolean))
     const stillPending = pending.filter((r) => !serverIds.has(r.clientId))
     const records = sortRecords([...stillPending, ...fresh])
-    writeCache({ records, syncedAt: new Date().toISOString() })
+    const stored = writeCache({ records, syncedAt: new Date().toISOString() })
+    writeRev(stored === 'full' ? json.rev || '' : '')
     return { records, syncedAt: new Date().toISOString(), offline: false, pending: stillPending.length, unchanged: false }
   } catch (e) {
     if (silent) {
@@ -357,7 +374,14 @@ export async function repairAll() {
     const json = await post({ action: 'repairall' }, 300000)
     hasil = json.result || null
   } catch (e) {
-    /* fallback: deployment lama tanpa aksi repairall */
+    // Only an explicit unsupported-action response proves repairall did not run.
+    // A timeout/network failure may occur after writes; never repeat them blindly.
+    if (!e.apiError || !/^Aksi tidak dikenal\s*:\s*["']?repairall\b/i.test(e.message || '')) {
+      clearMasterCache()
+      writeRev('')
+      try { localStorage.removeItem(LS_SERVICE) } catch { /* cache opsional */ }
+      throw new Error(`Hasil Repair All belum dapat dipastikan. Periksa spreadsheet sebelum mencoba lagi. ${e.message || ''}`.trim())
+    }
     hasil = { catatan: `Aksi repairall tidak tersedia (${e.message}) — dijalankan bertahap.` }
     hasil.ringkasan = await repairData({ sheet: 'semua', tulisKomponenHilang: true })
     try {
@@ -377,8 +401,15 @@ export async function repairAll() {
     /* abaikan */
   }
   const r = hasil?.ringkasan || {}
+  const gagal = [
+    ['Ringkasan', hasil?.ringkasan],
+    ['Rumus service', hasil?.rumusService],
+    ['Deduplikasi service', hasil?.dedupeService],
+  ].filter(([, tahap]) => !tahap || tahap.error)
+    .map(([nama, tahap]) => `${nama}: ${tahap?.error || 'hasil tidak tersedia'}`)
   return {
     ...hasil,
+    gagal,
     ms: Date.now() - mulai,
     ringkas:
       `${r.komponenDiisi || 0} sel komponen diisi · ` +
