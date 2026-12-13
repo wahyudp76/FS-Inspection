@@ -149,7 +149,9 @@ export default function Settings({ onRepairAll, repairing = false, onSync, recor
         const hasil = await onRepairAll()
         if (hasil) {
           setAudit(await auditData())
-          setToast({ type: 'success', message: `Perbaikan selesai: ${hasil.ringkas}` })
+          setToast(hasil.gagal?.length
+            ? { type: 'error', message: `Perbaikan hanya selesai sebagian. ${hasil.gagal.join(' · ')}` }
+            : { type: 'success', message: `Perbaikan selesai: ${hasil.ringkas}` })
         }
         return
       }
@@ -203,7 +205,7 @@ export default function Settings({ onRepairAll, repairing = false, onSync, recor
           )}
 
           {/* dua spreadsheet sebagai baris tautan, bukan dua kartu penuh */}
-          <div className="grid gap-1 rounded-xl border border-slate-900/[0.07] bg-slate-900/[0.02] p-1 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-1 rounded-xl border border-slate-900/[0.07] bg-slate-900/[0.02] p-1 sm:grid-cols-3">
             {[
               { label: 'Cek fisik (Workshop) & cek inspeksi (Field Support)', nama: 'Update ZPAS637', sheet: 'Data Inspeksi · Inspeksi Bulanan', href: TARGET_SHEET.url },
               { label: 'Service Engine', nama: 'Update ZPAS637', sheet: 'Data Service Engine · Monitor Kasie FS', href: SERVICE_SHEET.url },
@@ -214,7 +216,7 @@ export default function Settings({ onRepairAll, repairing = false, onSync, recor
                 href={s.href}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center gap-2 rounded-lg px-2.5 py-2 transition hover:bg-white"
+                className="flex min-w-0 items-center gap-2 rounded-lg px-2.5 py-2 transition hover:bg-white"
               >
                 <IconSheet size={14} className="shrink-0 text-slate-400" />
                 <span className="min-w-0 flex-1">

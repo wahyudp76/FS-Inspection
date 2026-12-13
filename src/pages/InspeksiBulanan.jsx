@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { cx } from '../lib/analytics'
 import { Card, CardHeader, Kpi, Segmented, Empty, Skeleton, Bar } from '../components/ui'
 import {
@@ -41,12 +41,13 @@ const relatif = (iso) => {
   return `${Math.round(hari / 365)} tahun lalu`
 }
 
-export default function InspeksiBulanan({ units = [], masterSiap = true, notify, bukaFormAwal }) {
+export default function InspeksiBulanan({ units = [], masterSiap = true, notify, bukaFormAwal, pilihUnitSignal = 0 }) {
   const [baris, setBaris] = useState([])
   const [memuat, setMemuat] = useState(true)
   const [galat, setGalat] = useState('')
   const [syncedAt, setSyncedAt] = useState('')
   const [tab, setTab] = useState('cakupan') // cakupan | riwayat
+  const scrollCakupan = useRef(false)
   const [cari, setCari] = useState('')
   const [filterDivisi, setFilterDivisi] = useState('semua')
   const [filterJenis, setFilterJenis] = useState('semua') // semua | sumur | lebung | belum
@@ -83,6 +84,25 @@ export default function InspeksiBulanan({ units = [], masterSiap = true, notify,
   }, [notify])
 
   useEffect(() => { muat() }, [muat])
+
+  // Header action must work from either coverage or history, and after loading.
+  useEffect(() => {
+    if (pilihUnitSignal) {
+      scrollCakupan.current = true
+      setTab('cakupan')
+    }
+  }, [pilihUnitSignal])
+  useEffect(() => {
+    if (!scrollCakupan.current || memuat || tab !== 'cakupan') return undefined
+    const frame = requestAnimationFrame(() => {
+      const daftar = document.getElementById('daftar-cakupan')
+      if (daftar) {
+        scrollCakupan.current = false
+        daftar.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [pilihUnitSignal, memuat, tab])
 
   /* Inspeksi bulanan hanya untuk MESIN POMPA (sumur/lebung) — Irrigator tidak
      punya formulir FS.01/FS.02, jadi jangan dihitung sebagai “belum diinspeksi”. */
@@ -264,7 +284,7 @@ export default function InspeksiBulanan({ units = [], masterSiap = true, notify,
           <option value="semua">Semua divisi</option>
           {divisi.map((d) => <option key={d} value={d}>{d}</option>)}
         </select>
-        <div className="flex overflow-hidden rounded-lg border border-slate-900/10">
+        <div className="flex max-w-full flex-wrap overflow-hidden rounded-lg border border-slate-900/10">
           {opsiJenis.map((o) => (
             <button
               key={o.id}
@@ -287,7 +307,7 @@ export default function InspeksiBulanan({ units = [], masterSiap = true, notify,
       {memuat && !baris.length ? (
         <Card className="p-3"><Skeleton className="h-40 w-full" /></Card>
       ) : tab === 'cakupan' ? (
-        <div className="grid gap-3 lg:grid-cols-[1.55fr_1fr]">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
           {/* daftar unit */}
           <Card className="overflow-hidden" id="daftar-cakupan">
             <CardHeader
@@ -346,7 +366,7 @@ export default function InspeksiBulanan({ units = [], masterSiap = true, notify,
             )}
           </Card>
 
-          <div className="space-y-3">
+          <div className="min-w-0 space-y-3">
             {/* cakupan per divisi */}
             <Card className="overflow-hidden">
               <CardHeader title="Cakupan per divisi" sub={`Periode ${bulanAktif}`} icon={<IconSheet size={14} />} />

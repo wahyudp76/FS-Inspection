@@ -143,8 +143,14 @@ const jalankan = async () => {
   const teksRiwayat = await p.locator('table tbody tr').first().innerText()
   cek(teksRiwayat.includes(kodeDisimpan), 'inspeksi yang baru disimpan muncul paling atas', teksRiwayat.replace(/\s+/g, ' ').slice(0, 90))
 
-  await p.locator('button[aria-pressed]', { hasText: /^Cakupan per unit$/ }).first().click()
-  await p.waitForTimeout(500)
+  await p.getByRole('button', { name: 'Mulai Cek Inspeksi' }).click()
+  await p.locator('#daftar-cakupan').waitFor({ state: 'visible' })
+  await p.waitForTimeout(800)
+  cek(await p.locator('#daftar-cakupan').count() === 1, 'aksi header kembali ke cakupan dari riwayat')
+  await p.evaluate(() => window.scrollTo(0, 0))
+  await p.getByRole('button', { name: 'Mulai Cek Inspeksi' }).click()
+  await p.waitForTimeout(800)
+  cek(await p.locator('#daftar-cakupan').evaluate((el) => el.getBoundingClientRect().top < 250), 'aksi header menggulir ke daftar unit')
   await p.locator('main button', { hasText: /^Belum \(/ }).first().click()
   await p.waitForTimeout(700)
   /* panel divisi juga memuat frasa “item tidak normal”, jadi hitungan harus

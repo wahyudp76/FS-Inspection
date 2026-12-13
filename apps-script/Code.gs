@@ -24,7 +24,7 @@
 /* ====================== KONFIGURASI ====================== */
 var SPREADSHEET_ID = '1mhXxr7cfdnS-A_gJ6E4aixGRSzINdGP94orr-2lL45o'; // Update ZPAS637 (tujuan)
 var SHEET_NAME = 'Data Inspeksi';
-var SCRIPT_VERSION = '1.12.0'; // naikkan setiap kali kode berubah besar
+var SCRIPT_VERSION = '1.12.1'; // deduplikasi service: tanggal teks Indonesia
 /* 1.9.21 — fitur Tukar Unit (1.9.20) DIBATALKAN atas permintaan pemilik sheet:
      aksi "swapread"/"swapunit" dan sheet "Riwayat Tukar" tidak dipakai lagi.
    1.9.14 — HM boleh turun (meter diganti): catatan service tetap diterima. */
@@ -1251,7 +1251,10 @@ function serviceRecord_(p) {
       if (isFinite(no) && no > noTerbesar) noTerbesar = no;
       /* sudah ada baris yang sama? jangan dobel */
       if (k.toUpperCase() === kode) {
-        var tglLama = data[i][2] instanceof Date ? Utilities.formatDate(data[i][2], 'Asia/Jakarta', 'yyyy-MM-dd') : String(data[i][2] || '');
+        // Dates may be stored as text in Indonesian format (dd/mm/yyyy or
+        // dd/mm/yy), not just ISO or a native Sheets date.
+        var tanggalLama = parseTanggal_(data[i][2]);
+        var tglLama = tanggalLama ? Utilities.formatDate(tanggalLama, 'Asia/Jakarta', 'yyyy-MM-dd') : '';
         var hmLama = Number(data[i][7]);
         if (String(tglLama).indexOf(isoBaru) === 0 && isFinite(hmLama) && hmLama === hm) {
           return { baris: headerRow + i + 1, no: no, kode: kode, hm: hm, tanggal: isoBaru, duplikat: true, verified: true, evaluasi: ringkasEvaluasi_(kode) };

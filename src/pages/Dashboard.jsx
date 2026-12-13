@@ -98,10 +98,12 @@ export default function Dashboard({ data, records, navigate, onRepairAll, repair
 
   /* unit prioritas: skor terendah + (jika ada riwayat) paling lama tidak diinspeksi */
   const prioritas = useMemo(() => {
+    const unitIrrigator = new Set(irrigator)
     return [...scoped]
       .map((u) => {
-        const rec = latest.get(`${tipe === 'Irrigator' ? 'Irrigator' : 'Mesin'}:${u.kode}`)
-        return { ...u, last: rec || null, daysSince: rec ? daysAgoWIB(rec.timestamp) : null }
+        const tipeAset = unitIrrigator.has(u) ? 'Irrigator' : 'Mesin'
+        const rec = latest.get(`${tipeAset}:${u.kode}`)
+        return { ...u, tipeAset, last: rec || null, daysSince: rec ? daysAgoWIB(rec.timestamp) : null }
       })
       /* unit Rusak selalu tampil paling atas (Kritis), baru urut skor terendah */
       .sort(
@@ -111,7 +113,7 @@ export default function Dashboard({ data, records, navigate, onRepairAll, repair
           (a.c + a.b) - (b.c + b.b)
       )
       .slice(0, 8)
-  }, [scoped, latest, tipe])
+  }, [scoped, latest, irrigator])
 
   const recent = filteredRecords.slice(0, 6)
   const topIssues = issues.slice(0, 3).map((i) => i.name)
@@ -538,10 +540,10 @@ export default function Dashboard({ data, records, navigate, onRepairAll, repair
           {/* mobile: daftar ringkas — semua data terlihat tanpa geser horizontal */}
           <div className="mt-3 space-y-1.5 sm:hidden">
             {prioritas.map((u) => {
-              const type = tipe === 'Semua' ? (mesin.some((m) => m.kode === u.kode) ? 'Mesin' : 'Irrigator') : tipe
+              const type = u.tipeAset
               return (
                 <div
-                  key={u.kode}
+                  key={`${type}:${u.kode}`}
                   className="rounded-xl border border-slate-900/[0.09] bg-slate-900/[0.02] px-3 py-2.5"
                 >
                   <div className="flex items-center gap-2">
@@ -588,7 +590,7 @@ export default function Dashboard({ data, records, navigate, onRepairAll, repair
                 <tr className="border-y border-slate-900/[0.09] text-[10px] uppercase tracking-wider text-slate-500">
                   <th className="px-4 py-2 font-semibold">Kode</th>
                   <th className="px-2 py-2 font-semibold">Tipe</th>
-                  <th className="px-2 py-2 font-semibold">Wilayah</th>
+                  <th className="px-2 py-2 font-semibold">Status</th>
                   <th className="px-2 py-2 text-center font-semibold">A/B/C</th>
                   <th className="px-2 py-2 font-semibold">Skor</th>
                   <th className="px-4 py-2 text-right font-semibold">Aksi</th>
@@ -596,9 +598,9 @@ export default function Dashboard({ data, records, navigate, onRepairAll, repair
               </thead>
               <tbody>
                 {prioritas.map((u) => {
-                  const type = tipe === 'Semua' ? (mesin.some((m) => m.kode === u.kode) ? 'Mesin' : 'Irrigator') : tipe
+                  const type = u.tipeAset
                   return (
-                    <tr key={u.kode} className="border-b border-slate-900/[0.08] transition hover:bg-slate-900/[0.03]">
+                    <tr key={`${type}:${u.kode}`} className="border-b border-slate-900/[0.08] transition hover:bg-slate-900/[0.03]">
                       <td className="px-4 py-2.5">
                         <span className="font-mono text-[12px] font-semibold text-slate-900">{u.kode}</span>
                         <span className="ml-2 text-[10px] text-slate-500">{u.spec || u.unit}</span>
