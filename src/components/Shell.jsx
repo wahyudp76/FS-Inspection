@@ -29,7 +29,7 @@ const NAV_GROUPS = [
   {
     judul: 'Musim Hujan · Bengkel',
     items: [
-      { id: 'inspeksi-bulanan', label: 'Cek Inspeksi', icon: IconCalendar, desc: 'Bulanan FS.01/FS.02 · N/T' },
+      { id: 'inspeksi-bulanan', label: 'Cek Inspeksi', icon: IconCalendar, desc: 'Bulanan FS.01/FS.02/SPE · N/T' },
     ],
   },
   {

@@ -200,3 +200,11 @@ node tools/service-idempotency-test.mjs
 Keduanya menggunakan storage dan spreadsheet mock terisolasi, tidak menulis ke
 sheet produksi. Audit browser dan perbandingan data perlu fixture serta endpoint
 mock seperti dijelaskan di atas; jangan arahkan pengujian tulis ke produksi.
+
+## Checklist SPE (pompa listrik)
+
+`node tools/checklist-spe-test.mjs` memeriksa pemilihan template, 21 item,
+dua FCL Coupling yang terpisah, dan unit dengan riwayat template lama.
+`tools/checklist-spe-browser.mjs` menguji form desktop/mobile dan penyimpanan
+ke mock lokal saja; jalankan mock port 8118 dengan fixture sintetis dan Vite
+port 5210 sebelum menjalankan. Jangan gunakan spreadsheet produksi.
