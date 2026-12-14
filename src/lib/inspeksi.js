@@ -3,7 +3,7 @@
  *
  * Berbeda dari Cek Fisik tahunan Workshop (tb_mesin / Data Inspeksi):
  *   · diisi setiap bulan selama musim irigasi,
- *   · memakai formulir F/NS/PLT/FM/FS.01 (Pompa Sumur) & FS.02 (Engine+Pompa Lebung),
+ *   · memakai FS.01 (Pompa Sumur), FS.02 (Engine+Pompa Lebung), atau SPE (Pompa Listrik),
  *   · kondisi per item = N (normal) / T (tidak normal).
  *
  * Cache disimpan terpisah dari cache service inspeksi agar keduanya bisa
@@ -205,7 +205,9 @@ export function ringkasPerUnit(units = [], rows = [], bulanAktif = '') {
       posisi: unit.posisi || x.terakhir.posisi || '',
       pompa: unit.pompa || x.terakhir.pompa || '',
       spec: unit.spec || unit.jenis || '',
-      template: x.terakhir.template || templateUntuk(unit),
+      // Riwayat lama SPE dapat memakai template engine; form baru tetap SPE.
+      template: templateUntuk({ ...unit, kode: x.kode }) === 'pompa_listrik_spe'
+        ? 'pompa_listrik_spe' : x.terakhir.template || templateUntuk(unit),
       jumlahInspeksi: x.jumlah,
       bulanTerakhir: x.terakhir.bulan,
       tanggalTerakhir: x.terakhir.tanggal,
@@ -303,7 +305,7 @@ export function ringkasInspeksi(units = [], rows = [], bulanAktif = '') {
   })
 
   /* per template (jenis pompa) */
-  const perTemplate = ['mesin_sumur', 'engine_lebung'].map((id) => {
+  const perTemplate = ['mesin_sumur', 'engine_lebung', 'pompa_listrik_spe'].map((id) => {
     const t = templateInfo(id)
     const unitT = units.filter((u) => templateUntuk(u) === id)
     const kode = new Set(unitT.map((u) => String(u.kode).toUpperCase()))

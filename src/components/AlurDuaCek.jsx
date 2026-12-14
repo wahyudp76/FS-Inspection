@@ -115,7 +115,7 @@ export default function AlurDuaCek({ data, records = [], navigate }) {
           judul="Cek Inspeksi"
           frekuensi="Bulanan · musim hujan"
           tim="Mekanik Field Support PG2"
-          kode="FS.01 Pompa Sumur · FS.02 Engine & Pompa Lebung"
+          kode="FS.01 Pompa Sumur · FS.02 Engine & Pompa Lebung · SPE Pompa Listrik"
           aktif
           onClick={() => navigate('inspeksi-bulanan')}
         >

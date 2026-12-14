@@ -104,8 +104,8 @@ export default function InspeksiBulanan({ units = [], masterSiap = true, notify,
     return () => cancelAnimationFrame(frame)
   }, [pilihUnitSignal, memuat, tab])
 
-  /* Inspeksi bulanan hanya untuk MESIN POMPA (sumur/lebung) — Irrigator tidak
-     punya formulir FS.01/FS.02, jadi jangan dihitung sebagai “belum diinspeksi”. */
+  /* Inspeksi bulanan hanya untuk MESIN POMPA (sumur/lebung/SPE) — Irrigator
+     tidak punya formulir ini, jadi jangan dihitung sebagai “belum diinspeksi”. */
   const unitPompa = useMemo(
     () =>
       (units || [])
@@ -200,7 +200,7 @@ export default function InspeksiBulanan({ units = [], masterSiap = true, notify,
             <h1 className="text-[15px] font-bold text-slate-900">Cek Inspeksi Bulanan</h1>
             <p className="text-[11px] leading-snug text-slate-600">
               Tim Mekanik <span className="font-semibold">Field Support PG2</span> · tiap bulan saat engine berada di bengkel pada musim hujan ·
-              formulir FS.01 (Pompa Sumur, {jumlahItem('mesin_sumur')} item) &amp; FS.02 (Engine + Pompa Lebung, {jumlahItem('engine_lebung')} item)
+              formulir FS.01 (Pompa Sumur, {jumlahItem('mesin_sumur')} item), FS.02 (Engine + Pompa Lebung, {jumlahItem('engine_lebung')} item), dan SPE (Pompa Listrik, {jumlahItem('pompa_listrik_spe')} item)
             </p>
             <p className="mt-0.5 text-[10.5px] text-slate-500">
               Periode aktif: <span className="font-semibold text-slate-700">{bulanAktif}</span>
@@ -387,7 +387,7 @@ export default function InspeksiBulanan({ units = [], masterSiap = true, notify,
 
             {/* per template */}
             <Card className="overflow-hidden">
-              <CardHeader title="Jenis checklist" sub="Dua formulir berbeda" icon={<IconList size={14} />} />
+              <CardHeader title="Jenis checklist" sub="Tiga formulir berbeda" icon={<IconList size={14} />} />
               <ul className="space-y-2 px-3.5 pb-3.5">
                 {ringkas.perTemplate.map((t) => (
                   <li key={t.id} className="rounded-xl border border-slate-900/[0.08] px-2.5 py-2">
@@ -513,7 +513,7 @@ export default function InspeksiBulanan({ units = [], masterSiap = true, notify,
           <IconChevron size={12} className="mt-0.5 shrink-0 text-brand" />
           <span>
             <span className="font-semibold text-slate-800">Cek Inspeksi</span> (halaman ini) diisi tim Mekanik Field Support tiap bulan dengan
-            kondisi N/T sesuai formulir FS.01/FS.02. Cek fisik tahunan tim Workshop (parameter A/B/C)
+            kondisi N/T sesuai formulir FS.01, FS.02, atau checklist SPE. Cek fisik tahunan tim Workshop (parameter A/B/C)
             ada di tab <span className="font-semibold text-slate-800">Cek Fisik</span> — datanya terpisah dan tidak saling menimpa.
           </span>
         </p>

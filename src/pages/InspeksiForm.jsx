@@ -8,7 +8,7 @@ import {
   IconTemp, IconEngine, IconBody, IconDroplet, IconSpark, IconTruck,
 } from '../components/icons'
 import { useScrollLock } from '../lib/scrollLock'
-import { templateInfo, kondisiMeta, ringkasChecklist, KONDISI } from '../lib/checklist'
+import { templateInfo, kunciItem, ringkasChecklist, KONDISI } from '../lib/checklist'
 import { hariIniIso } from '../lib/service'
 
 const GROUP_ICON = {
@@ -30,7 +30,7 @@ const fmtHari = (iso) => {
 
 /**
  * Formulir INSPEKSI BULANAN (Field Support) — menggantikan kertas
- * F/NS/PLT/FM/FS.01 & FS.02. Kondisi tiap item: N (normal) / T (tidak normal).
+ * FS.01, FS.02, dan SPE. Kondisi tiap item: N (normal) / T (tidak normal).
  */
 const KOSONG = {}
 
@@ -82,13 +82,9 @@ export default function InspeksiForm({ open, unit, kondisiAwal = KOSONG, petugas
     setGalat('')
     setKondisi((lama) => ({ ...lama, [item]: nilai }))
   }
-  const toggleItem = (item) => {
-    const kini = kondisi[item]
-    setItem(item, kini === 'N' ? 'T' : kini === 'T' ? undefined : 'N')
-  }
   const isiSemua = (nilai) => {
     const baru = { ...kondisi }
-    for (const b of template.bagian) for (const it of b.items) baru[it] = nilai
+    for (const b of template.bagian) for (const it of b.items) baru[kunciItem(template.id, b, it)] = nilai
     setKondisi(baru)
   }
 
@@ -228,7 +224,7 @@ export default function InspeksiForm({ open, unit, kondisiAwal = KOSONG, petugas
               {/* bagian checklist */}
               {template.bagian.map((bagian) => {
                 const Ikon = GROUP_ICON[bagian.id] || IconSpark
-                const isi = bagian.items.filter((it) => kondisi[it] === 'N' || kondisi[it] === 'T').length
+                const isi = bagian.items.filter((it) => ['N', 'T'].includes(kondisi[kunciItem(template.id, bagian, it)])).length
                 const buka = bukaBagian[bagian.id] !== false
                 return (
                   <div key={bagian.id} className="mt-3 overflow-hidden rounded-xl border border-slate-900/[0.10]">
@@ -247,16 +243,16 @@ export default function InspeksiForm({ open, unit, kondisiAwal = KOSONG, petugas
                     {buka && (
                       <ul className="divide-y divide-slate-900/[0.06]">
                         {bagian.items.map((item) => {
-                          const v = kondisi[item]
-                          const meta = kondisiMeta(v)
-                          const sorot = fokus === item
+                          const key = kunciItem(template.id, bagian, item)
+                          const v = kondisi[key]
+                          const sorot = fokus === key
                           return (
                             <li
                               key={item}
                               className={cx('flex items-center gap-2 px-3 py-1.5 transition', v === 'T' && 'bg-rose-500/[0.05]', sorot && 'ring-1 ring-inset ring-brand/40')}
                             >
                               <button
-                                onClick={() => setFokus(sorot ? null : item)}
+                                onClick={() => setFokus(sorot ? null : key)}
                                 className="min-w-0 flex-1 text-left text-[12px] text-slate-700"
                                 title={item}
                               >
@@ -268,7 +264,7 @@ export default function InspeksiForm({ open, unit, kondisiAwal = KOSONG, petugas
                                   return (
                                     <button
                                       key={k}
-                                      onClick={() => setItem(item, aktif ? undefined : k)}
+                                      onClick={() => setItem(key, aktif ? undefined : k)}
                                       aria-pressed={aktif}
                                       aria-label={`${item}: ${KONDISI[k].label}`}
                                       className={cx(
@@ -314,7 +310,7 @@ export default function InspeksiForm({ open, unit, kondisiAwal = KOSONG, petugas
                     <IconAlert size={11} /> Item tidak normal ({ringkas.tidakNormal})
                   </p>
                   <p className="mt-1 text-[11px] leading-relaxed text-rose-900/90">
-                    {ringkas.daftarTidakNormal.map((x) => x.item).join(' · ')}
+                    {ringkas.daftarTidakNormal.map((x) => template.id === 'pompa_listrik_spe' && x.item === 'FCL Coupling' ? `${x.item} (${x.bagian})` : x.item).join(' · ')}
                   </p>
                 </div>
               )}

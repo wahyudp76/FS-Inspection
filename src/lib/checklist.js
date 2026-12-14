@@ -6,6 +6,7 @@
  *   F1  F/NS/PLT/FM/FS.01 · Checklist Engine Penggerak Pompa **Sumur** — 40 item
  *   F2  F/NS/PLT/FM/FS.02 · Checklist Engine & Pompa **Lebung Sumur** — 44 item
  *       engine + 9 item pompa
+ *   SPE  Checklist Unit SPE (Pompa Listrik) — 21 item; nomor dokumen tidak tertera
  *
  * Kondisi tiap item ditulis **N / T** seperti di kertas:
  *   N = Normal · T = Tidak normal.
@@ -118,17 +119,35 @@ const ENGINE_LEBUNG = {
   ],
 }
 
+/* SPE: sesuai checklist unit pompa listrik yang diberikan pengguna.
+   No. dokumen dan revisi pada gambar kosong; jangan membuat nomor dokumen. */
+const POMPA_LISTRIK_SPE = {
+  id: 'pompa_listrik_spe',
+  pompa: ['Lebung'],
+  kode: 'SPE · Pompa Listrik',
+  judul: 'Checklist Unit SPE (Pompa Listrik)',
+  pengisi: 'Mekanik Field Support',
+  pemeriksa: 'Foreman / Ka. Sie. FS',
+  bagian: [
+    { id: 'motor_listrik', label: 'Motor Listrik Lebung', items: ['Sasis Motor', 'Box Connector', 'FCL Coupling', 'Kipas Pendingin'] },
+    { id: 'pompa', label: 'Pompa Lebung', items: ['As Pompa', 'Bearing Wayer (Impeller)', 'Mekanikal Seal', 'Impeller', 'Klep Isap', 'FCL Coupling', 'Pipa Inlet'] },
+    { id: 'trafo_panel', label: 'Trafo dan Panel', items: ['Trafo', 'Kabel XLPE', 'Kabel tegangan rendah', 'Ampere Meter (1)', 'Ampere Meter (2)', 'Ampere Meter (3)', 'Voltmeter', 'Tombol On', 'Tombol Off', 'Ban Trailer'] },
+  ],
+}
+
 export const TEMPLATE = {
   mesin_sumur: MESIN_SUMUR,
   engine_lebung: ENGINE_LEBUNG,
+  pompa_listrik_spe: POMPA_LISTRIK_SPE,
 }
 
 /** Kolom “Pompa” di sheet master → template checklist. */
 export function templateUntuk(unit = {}) {
+  if (/^SPE/i.test(String(unit.kode || '').trim())) return 'pompa_listrik_spe'
   const pompa = String(unit.pompa || unit.pump || '').toLowerCase()
   if (pompa.includes('lebung')) return 'engine_lebung'
   if (pompa.includes('sumur')) return 'mesin_sumur'
-  /* cadangan: mesin diesel (DEC/DED/DEM/SPE) umumnya di lebung, mesin listrik
+  /* cadangan: mesin diesel (DEC/DED/DEM) umumnya di lebung, mesin listrik
      (Teco) di sumur */
   const spec = String(unit.spec || unit.jenis || '').toLowerCase()
   if (/teco|listrik|electric/.test(spec)) return 'mesin_sumur'
@@ -142,6 +161,11 @@ export const semuaItem = (id) => templateInfo(id).bagian.flatMap((b) => b.items)
 
 export const jumlahItem = (id) => semuaItem(id).length
 
+// Dua FCL Coupling SPE adalah komponen yang berbeda. Kunci deskriptif ini
+// membuat penyimpanan sheet membedakan keduanya tanpa mengubah template lama.
+export const kunciItem = (templateId, bagian, item) =>
+  templateId === 'pompa_listrik_spe' && item === 'FCL Coupling' ? `${item} (${bagian.label})` : item
+
 /** Ringkas hasil checklist: jumlah N, T, dan daftar item tidak normal. */
 export function ringkasChecklist(templateId, kondisi = {}) {
   const t = templateInfo(templateId)
@@ -150,7 +174,7 @@ export function ringkasChecklist(templateId, kondisi = {}) {
   const tidakNormal = []
   for (const b of t.bagian) {
     for (const item of b.items) {
-      const v = kondisi[item]
+      const v = kondisi[kunciItem(templateId, b, item)]
       if (v === 'N') n++
       else if (v === 'T') tidakNormal.push({ bagian: b.label, item })
       else kosong++
