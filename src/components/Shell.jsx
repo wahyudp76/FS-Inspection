@@ -247,7 +247,7 @@ export default function Shell({ children, route, navigate, sync, onSync, offline
         {/* topbar */}
         <header
           className={cx(
-            'no-print sticky top-0 z-30 border-b border-teal-700/10 bg-white/95 backdrop-blur-xl transition-all',
+            'no-print sticky top-0 z-30 border-b border-teal-700/10 bg-white transition-shadow',
             scrolled ? 'shadow-[0_12px_28px_-24px_rgba(13,148,136,0.9)]' : ''
           )}
         >

@@ -3,7 +3,7 @@
  *
  * Dulu tiap halaman punya tombol sinkron sendiri (Tarik dari Sheet, Tarik master &
  * riwayat, Sinkron ke Mesin & Irrigator, Kirim antrean lokal, …). Sekarang seluruh
- * proses dijalankan berurutan oleh `syncAll()` dan hanya dipicu dari tombol
+ * proses diatur oleh `syncAll()` dan hanya dipicu dari tombol
  * **Sinkron** di header.
  *
  * Urutan penting:
@@ -11,8 +11,8 @@
  *                sekaligus menulis ringkasan ke sheet master Mesin/Irrigator)
  *   2. TULIS   — (Sinkron manual) hitung ulang ringkasan master A/B/C, skor,
  *                KONDISI (aturan Rusak ⇒ Kritis) + warna kolom KONDISI.
- *   3–5. TARIK — master aset, riwayat inspeksi, dan service engine (sheet → web),
- *                dijalankan paralel supaya tidak menunggu tiga kali latensi.
+ *   3–5. TARIK — riwayat dan service dimulai sesudah antrean, paralel dengan
+ *                penulisan master; master ditarik setelah penulisan selesai.
  *
  * Kegagalan satu tahap tidak menghentikan tahap lain: semuanya dilaporkan di
  * `laporan` supaya pengguna tahu bagian mana yang belum tersinkron.
@@ -122,29 +122,8 @@ export async function syncAll({ onTahap, tulisMaster = false, paksa = tulisMaste
   }
   onTahap?.('kirim', 'selesai')
 
-  /* 2. web → sheet: ringkasan master (hanya Sinkron manual, bukan tarikan saat muat) */
-  if (tulisMaster) {
-    onTahap?.('tulis', 'mulai')
-    try {
-      const r = await syncMaster()
-      const hasil = Array.isArray(r) ? r : []
-      /* Apps Script 1.12.0+ menulis nilai ringkasan lebih dulu, lalu melaporkan
-         langkah tampilan yang dilewati sebagai CATATAN (“… TERSIMPAN, tampilan
-         sebagian dilewati …”), bukan error. Itu sukses, bukan gagal. */
-      laporan.tulis = { ok: true, hasil, error: '', dilewati: false, catatan: hasil.filter((h) => /TERSIMPAN|dilewati/i.test(String(h))) }
-    } catch (e) {
-      /* jangan gagalkan seluruh sinkron: tarikan sheet → web tetap berguna */
-      laporan.tulis = { ok: false, hasil: [], error: e.message, dilewati: false }
-      lapor('tulis', false, e.message)
-    }
-    onTahap?.('tulis', 'selesai')
-  }
-
-  /* 3–5. sheet → web */
-  onTahap?.('master', 'mulai')
-  onTahap?.('riwayat', 'mulai')
-  if (service) onTahap?.('service', 'mulai')
-
+  /* Pembaca didefinisikan dahulu agar riwayat dan service yang independen
+     dapat berjalan bersamaan dengan penulisan master. */
   const tarikMaster = async () => {
     try {
       const m = await fetchMasterLive({ silent: true, force: paksa })
@@ -203,7 +182,29 @@ export async function syncAll({ onTahap, tulisMaster = false, paksa = tulisMaste
     laporan.service = { ok: true, data: null, unit: 0, log: 0, error: '', dilewati: true }
   }
 
-  await Promise.all([tarikMaster(), tarikRiwayat(), tarikServiceDiminta()])
+  // Antrean selesai lebih dulu: riwayat harus mencakup cek fisik yang baru dikirim.
+  onTahap?.('riwayat', 'mulai')
+  if (service) onTahap?.('service', 'mulai')
+  const riwayatPromise = tarikRiwayat()
+  const servicePromise = tarikServiceDiminta()
+
+  /* Hanya master yang bergantung pada penulisan ringkasan. Riwayat & service
+     membaca sheet yang berbeda dan tidak perlu menunggu operasi ini. */
+  if (tulisMaster) {
+    onTahap?.('tulis', 'mulai')
+    try {
+      const r = await syncMaster()
+      const hasil = Array.isArray(r) ? r : []
+      laporan.tulis = { ok: true, hasil, error: '', dilewati: false, catatan: hasil.filter((h) => /TERSIMPAN|dilewati/i.test(String(h))) }
+    } catch (e) {
+      laporan.tulis = { ok: false, hasil: [], error: e.message, dilewati: false }
+      lapor('tulis', false, e.message)
+    }
+    onTahap?.('tulis', 'selesai')
+  }
+
+  onTahap?.('master', 'mulai')
+  await Promise.all([tarikMaster(), riwayatPromise, servicePromise])
 
   laporan.ms = Date.now() - t0
   laporan.selesai = new Date().toISOString()

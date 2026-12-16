@@ -394,14 +394,15 @@ export default function Settings({ onRepairAll, repairing = false, onSync, recor
               </button>
               <button
                 className="btn-ghost !py-1.5 !text-[11.5px] max-sm:!min-h-11"
-                disabled={busyMaster || !isConfigured()}
+                disabled={busyMaster || syncing || !isConfigured()}
                 title="Menulis ulang ringkasan (A/B/C/Skor/Kondisi) ke sheet Mesin & Irrigator dan memasang warna kolom KONDISI"
                 onClick={async () => {
                   setBusyMaster(true)
                   try {
                     const hasil = await syncMaster()
                     setToast({ type: 'success', message: `Ringkasan & warna master diperbarui · ${(hasil || []).join(' · ') || 'selesai'}` })
-                    await onSync?.()
+                    // Master sudah ditulis di atas; cukup tarik semua data sekali.
+                    await onSync?.({ tulisMaster: false, service: true, paksa: true })
                   } catch (e) {
                     setToast({ type: 'error', message: `Gagal menulis ringkasan ke sheet master: ${e.message}` })
                   } finally {

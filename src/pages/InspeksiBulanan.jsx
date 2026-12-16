@@ -15,6 +15,7 @@ import { hariIniIso } from '../lib/service'
 import InspeksiForm from './InspeksiForm'
 
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
+const UNIT_PER_HALAMAN = 30
 
 const bulanSekarang = (iso = hariIniIso()) => {
   const d = new Date(`${iso}T00:00:00`)
@@ -51,6 +52,7 @@ export default function InspeksiBulanan({ units = [], masterSiap = true, notify,
   const [cari, setCari] = useState('')
   const [filterDivisi, setFilterDivisi] = useState('semua')
   const [filterJenis, setFilterJenis] = useState('semua') // semua | sumur | lebung | belum
+  const [halamanUnit, setHalamanUnit] = useState(0)
   const [form, setForm] = useState(null)
   const [petugasTerakhir, setPetugasTerakhir] = useState(() => {
     try { return localStorage.getItem('fsi:petugas-inspeksi') || '' } catch { return '' }
@@ -132,6 +134,16 @@ export default function InspeksiBulanan({ units = [], masterSiap = true, notify,
     else if (filterJenis !== 'semua') d = d.filter((x) => /lebung/i.test(x.pompa || '') === (filterJenis === 'lebung'))
     return d
   }, [perUnit, cari, filterDivisi, filterJenis])
+
+  useEffect(() => { setHalamanUnit(0) }, [cari, filterDivisi, filterJenis])
+  const totalHalamanUnit = Math.max(1, Math.ceil(daftarUnit.length / UNIT_PER_HALAMAN))
+  const halamanUnitAman = Math.min(halamanUnit, totalHalamanUnit - 1)
+  const mulaiUnit = halamanUnitAman * UNIT_PER_HALAMAN
+  const unitTampil = daftarUnit.slice(mulaiUnit, mulaiUnit + UNIT_PER_HALAMAN)
+  const gantiHalamanUnit = (halaman) => {
+    setHalamanUnit(halaman)
+    document.getElementById('daftar-cakupan')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
 
   const unitBelum = useMemo(() => perUnit.filter((x) => !x.sudahBulanIni), [perUnit])
   /* jumlah unit yang belum diinspeksi bulan ini (dari master, bukan dari riwayat) */
@@ -309,10 +321,10 @@ export default function InspeksiBulanan({ units = [], masterSiap = true, notify,
       ) : tab === 'cakupan' ? (
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
           {/* daftar unit */}
-          <Card className="overflow-hidden" id="daftar-cakupan">
+          <Card className="scroll-mt-20 overflow-hidden" id="daftar-cakupan">
             <CardHeader
               title="Cakupan inspeksi per unit"
-              sub={`${daftarUnit.length} unit ditampilkan · ${ringkas.sudah} sudah, ${ringkas.belum} belum bulan ini`}
+              sub={`${daftarUnit.length} unit cocok · ${ringkas.sudah} sudah, ${ringkas.belum} belum bulan ini`}
               icon={<IconTruck size={14} />}
             />
             {!masterSiap ? (
@@ -320,49 +332,59 @@ export default function InspeksiBulanan({ units = [], masterSiap = true, notify,
             ) : !daftarUnit.length ? (
               <div className="px-3.5 pb-3.5"><Empty title="Tidak ada unit cocok" desc="Ubah kata kunci atau filter divisi." icon={<IconSearch size={18} />} /></div>
             ) : (
-              <ul className="divide-y divide-slate-900/[0.06]">
-                {daftarUnit.slice(0, 300).map((u) => {
-                  const t = templateInfo(u.template)
-                  const PompaIkon = /lebung/i.test(u.pompa || '') ? IconDroplet : IconTruck
-                  return (
-                    <li key={u.kode} className="flex items-center gap-2 px-3.5 py-2">
-                      <button onClick={() => bukaForm(u)} className="min-w-0 flex-1 text-left">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-mono text-[12px] font-bold text-slate-900">{u.kode}</span>
-                          <span className="chip !py-0 !text-[9.5px]"><PompaIkon size={9} /> {u.pompa || '—'}</span>
-                          <span className="chip !py-0 !text-[9.5px]">{u.posisi || '—'}</span>
-                          {u.sudahBulanIni ? (
-                            u.tBulanIni ? (
-                              <span className="rounded-md border border-rose-500/40 bg-rose-500/10 px-1.5 py-0 font-mono text-[9.5px] font-bold text-rose-700">
-                                {u.tBulanIni} T
-                              </span>
+              <>
+                <ul className="divide-y divide-slate-900/[0.06]">
+                  {unitTampil.map((u) => {
+                    const t = templateInfo(u.template)
+                    const PompaIkon = /lebung/i.test(u.pompa || '') ? IconDroplet : IconTruck
+                    return (
+                      <li key={u.kode} className="flex items-center gap-2 px-3.5 py-2">
+                        <button onClick={() => bukaForm(u)} className="min-w-0 flex-1 text-left">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-mono text-[12px] font-bold text-slate-900">{u.kode}</span>
+                            <span className="chip !py-0 !text-[9.5px]"><PompaIkon size={9} /> {u.pompa || '—'}</span>
+                            <span className="chip !py-0 !text-[9.5px]">{u.posisi || '—'}</span>
+                            {u.sudahBulanIni ? (
+                              u.tBulanIni ? (
+                                <span className="rounded-md border border-rose-500/40 bg-rose-500/10 px-1.5 py-0 font-mono text-[9.5px] font-bold text-rose-700">
+                                  {u.tBulanIni} T
+                                </span>
+                              ) : (
+                                <span className="rounded-md border border-emerald-500/40 bg-emerald-500/10 px-1.5 py-0 font-mono text-[9.5px] font-bold text-emerald-700">
+                                  normal
+                                </span>
+                              )
                             ) : (
-                              <span className="rounded-md border border-emerald-500/40 bg-emerald-500/10 px-1.5 py-0 font-mono text-[9.5px] font-bold text-emerald-700">
-                                normal
+                              <span className="rounded-md border border-amber-500/40 bg-amber-500/10 px-1.5 py-0 font-mono text-[9.5px] font-bold text-amber-700">
+                                belum
                               </span>
-                            )
-                          ) : (
-                            <span className="rounded-md border border-amber-500/40 bg-amber-500/10 px-1.5 py-0 font-mono text-[9.5px] font-bold text-amber-700">
-                              belum
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-0.5 truncate text-[10.5px] text-slate-500">
-                          {t.kode} · {u.jumlahInspeksi}× inspeksi · terakhir {relatif(u.tanggalTerakhir)}
-                          {u.petugasTerakhir ? ` · ${u.petugasTerakhir}` : ''}
-                        </p>
-                      </button>
-                      <button
-                        onClick={() => bukaForm(u)}
-                        className="btn-ghost shrink-0 !px-2 !py-1 !text-[10.5px]"
-                        aria-label={`Inspeksi ${u.kode}`}
-                      >
-                        <IconClipboard size={11} /> <span className="max-sm:hidden">Inspeksi</span>
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
+                            )}
+                          </div>
+                          <p className="mt-0.5 truncate text-[10.5px] text-slate-500">
+                            {t.kode} · {u.jumlahInspeksi}× inspeksi · terakhir {relatif(u.tanggalTerakhir)}
+                            {u.petugasTerakhir ? ` · ${u.petugasTerakhir}` : ''}
+                          </p>
+                        </button>
+                        <button
+                          onClick={() => bukaForm(u)}
+                          className="btn-ghost shrink-0 !px-2 !py-1 !text-[10.5px]"
+                          aria-label={`Inspeksi ${u.kode}`}
+                        >
+                          <IconClipboard size={11} /> <span className="max-sm:hidden">Inspeksi</span>
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+                <nav aria-label="Halaman daftar unit inspeksi" className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-900/[0.08] px-3.5 py-2.5 text-[11px] text-slate-600">
+                  <span aria-live="polite">Unit {mulaiUnit + 1}–{mulaiUnit + unitTampil.length} dari {daftarUnit.length}</span>
+                  <div className="flex items-center gap-2">
+                    <button className="btn-ghost !px-2 !py-1 !text-[11px] max-sm:!min-h-11" disabled={halamanUnitAman === 0} onClick={() => gantiHalamanUnit(halamanUnitAman - 1)}>Sebelumnya</button>
+                    <span>Halaman {halamanUnitAman + 1}/{totalHalamanUnit}</span>
+                    <button className="btn-ghost !px-2 !py-1 !text-[11px] max-sm:!min-h-11" disabled={halamanUnitAman >= totalHalamanUnit - 1} onClick={() => gantiHalamanUnit(halamanUnitAman + 1)}>Berikutnya</button>
+                  </div>
+                </nav>
+              </>
             )}
           </Card>
 
