@@ -55,7 +55,8 @@ body::before {
 @layer components {
   /* ---------------- Kartu modern: putih kaca, sudut besar, bayangan lembut ---------------- */
   .card {
-    @apply relative rounded-[20px] border border-slate-900/[0.08] bg-white/95 shadow-card backdrop-blur-md transition-all duration-300;
+    /* Opaque surface avoids a blur/compositing layer on every scrolling card. */
+    @apply relative rounded-[20px] border border-slate-900/[0.08] bg-white shadow-card transition-shadow duration-300;
   }
   /* aksesori: garis gradasi teal→cyan di tepi atas kartu */
   .card::before {
@@ -122,7 +123,7 @@ body::before {
   }
   .btn-primary:hover { filter: brightness(1.06) saturate(1.05); transform: translateY(-1px); }
   .btn-ghost {
-    @apply btn border border-slate-900/[0.12] bg-white/90 text-slate-700 shadow-[0_1px_3px_rgba(15,42,46,0.06)] backdrop-blur-sm
+    @apply btn border border-slate-900/[0.12] bg-white text-slate-700 shadow-[0_1px_3px_rgba(15,42,46,0.06)]
            hover:border-teal-600/35 hover:bg-teal-50/80 hover:text-teal-800 hover:shadow-[0_6px_16px_-10px_rgba(13,148,136,0.5)];
   }
   .btn-danger { @apply btn border border-rose-600/25 bg-rose-50 text-rose-700 hover:bg-rose-100; }

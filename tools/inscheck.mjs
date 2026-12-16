@@ -160,7 +160,7 @@ const jalankan = async () => {
   const badgeNormal = await kartuUnit.locator('ul li span', { hasText: /^normal$/ }).count()
   const subCakupan = await kartuUnit.innerText()
   cek(daftarLi > 0 && badgeNormal === 0, 'filter “Belum” hanya menampilkan unit yang belum diinspeksi',
-    `${daftarLi} unit · ${(subCakupan.match(/(\d+) unit ditampilkan/) || [])[1] || '?'} ditampilkan`)
+    `${daftarLi} unit di halaman · ${(subCakupan.match(/(\d+) unit cocok/) || [])[1] || '?'} cocok dengan filter`)
   await p.locator('main button', { hasText: /^Semua$/ }).first().click()
   await p.waitForTimeout(500)
   await p.close()

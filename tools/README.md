@@ -208,3 +208,13 @@ dua FCL Coupling yang terpisah, dan unit dengan riwayat template lama.
 `tools/checklist-spe-browser.mjs` menguji form desktop/mobile dan penyimpanan
 ke mock lokal saja; jalankan mock port 8118 dengan fixture sintetis dan Vite
 port 5210 sebelum menjalankan. Jangan gunakan spreadsheet produksi.
+
+## Regresi performa dan sinkron paralel
+
+`node tools/sync-parallel-test.mjs` memverifikasi urutan, kegagalan parsial,
+dan latensi sintetis tanpa layanan produksi. Dengan mock lokal di port 8118
+dan Vite di port 5210, `tools/monthly-pagination-test.mjs`,
+`tools/settings-sync-test.mjs`, dan `tools/perf-layout-smoke.mjs` menguji
+paginasi, jumlah penulisan dan layout. `tools/performance-check.mjs` adalah
+benchmark kasar Chromium headless, bukan ukuran kecepatan lapangan; rute API
+dialihkan hanya ke mock lokal dan seluruh host lain diblokir.

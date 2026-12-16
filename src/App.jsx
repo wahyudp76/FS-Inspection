@@ -100,7 +100,7 @@ export default function App() {
    * SATU-SATUNYA jalur sinkron (dipicu tombol **Sinkron** di header).
    * Mencakup: antrean lokal → sheet, master aset, riwayat inspeksi, dan service engine.
    */
-  const doSync = useCallback(async ({ silent = false } = {}) => {
+  const doSync = useCallback(async ({ silent = false, tulisMaster = !silent, service, paksa = tulisMaster } = {}) => {
     if (inFlight.current) return inFlight.current
     /* tanpa endpoint: beri umpan balik jelas, jangan diam saja */
     if (!getEndpoint()) {
@@ -116,14 +116,13 @@ export default function App() {
     setSync((s) => ({ ...s, syncing: true }))
     inFlight.current = (async () => {
       try {
-        /* Sinkron manual = dua arah: kirim antrean → tulis ringkasan master →
-           tarik SEMUA sheet. Tarikan saat halaman dimuat (silent) tidak
-           menulis apa pun dan hanya meminta data service bila halaman yang
-           dibuka memang memakainya (halaman Service) — `svcread` belum punya
-           `rev` sehingga balasannya selalu ±53 kB. */
+        /* Sinkron manual tetap menulis ringkasan, kecuali pemanggil sudah
+           melakukannya. Riwayat/service dapat ditarik saat master ditulis;
+           data master sendiri selalu dibaca setelah penulisan selesai. */
         const lap = await syncAll({
-          tulisMaster: !silent,
-          service: !silent || routeRef.current === 'service',
+          tulisMaster,
+          paksa,
+          service: service ?? (!silent || routeRef.current === 'service'),
         })
 
         /* web → sheet: antrean inspeksi yang tertunda */
@@ -336,7 +335,7 @@ export default function App() {
           <Settings
             onRepairAll={doRepairAll}
             repairing={repairing}
-            onSync={() => doSync()}
+            onSync={(opts) => doSync(opts)}
             records={records}
             demo={demo}
             onToggleDemo={toggleDemo}
