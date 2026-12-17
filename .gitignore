@@ -27,3 +27,6 @@ audit-shots/
 clicksweep.json
 perf-last.json
 data2/
+
+# Python bytecode
+__pycache__/
