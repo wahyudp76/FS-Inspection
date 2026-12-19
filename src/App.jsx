@@ -31,6 +31,7 @@ import { releaseScrollLock } from './lib/scrollLock'
 import QuickInspect from './components/QuickInspect'
 import { terapkanInspeksiTerbaru, gabungMasterLive } from './lib/master'
 import { syncAll, ringkasSync } from './lib/sync'
+import { SyncUIContext } from './lib/syncUI'
 
 /** Tampilan sementara saat potongan halaman sedang diunduh. */
 const MemuatHalaman = () => (
@@ -74,6 +75,12 @@ export default function App() {
   const [masterSyncedAt, setMasterSyncedAt] = useState(() => readMasterCache()?.syncedAt || null)
   /* hasil sinkron terakhir (dipakai Pengaturan untuk rincian per sumber) */
   const [syncLaporan, setSyncLaporan] = useState(null)
+  /* nilai context status sinkron untuk panel Pengaturan (lihat lib/syncUI.js):
+     perubahan syncing/laporan TIDAK membangun ulang memo `page` */
+  const syncUI = useMemo(
+    () => ({ syncing: sync.syncing, syncedAt: sync.syncedAt, syncLaporan }),
+    [sync.syncing, sync.syncedAt, syncLaporan]
+  )
   /* data service terakhir (dipakai halaman Service; satu tarikan untuk semua halaman) */
   const [serviceSync, setServiceSync] = useState(() => {
     const c = readServiceCache()
@@ -365,9 +372,6 @@ export default function App() {
             records={records}
             demo={demo}
             onToggleDemo={toggleDemo}
-            syncLaporan={syncLaporan}
-            syncing={sync.syncing}
-            syncedAt={sync.syncedAt}
           />
         )
       default:
@@ -383,7 +387,7 @@ export default function App() {
     }
     })()
     return <Suspense fallback={<MemuatHalaman />}>{isi}</Suspense>
-  }, [route, params, data, records, allRecords, demo, toggleDemo, navigate, doSync, doRepairAll, repairing, sync.syncing, handleSubmitted, handleUpdated, handleDeleted, notify, svcSignal, monthlySignal, serviceSync])
+  }, [route, params, data, records, allRecords, demo, toggleDemo, navigate, doSync, doRepairAll, repairing, handleSubmitted, handleUpdated, handleDeleted, notify, svcSignal, monthlySignal, serviceSync])
 
   return (
     <Shell
@@ -411,7 +415,9 @@ export default function App() {
         setSvcSignal((n) => n + 1)
       }}
     >
-      <div key={route + (params?.kode || '')} className="animate-fade-up">{page}</div>
+      <SyncUIContext.Provider value={syncUI}>
+        <div key={route + (params?.kode || '')} className="animate-fade-up">{page}</div>
+      </SyncUIContext.Provider>
       <QuickInspect
         open={quickOpen}
         data={data}

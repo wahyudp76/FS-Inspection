@@ -4,6 +4,7 @@ import { getEndpoint, setEndpoint, isConfigured, getAutoSyncMaster, setAutoSyncM
 import { ping, pendingCount, backfillMaster, auditData, repairData, serviceRepair, syncMaster } from '../lib/api'
 import { IconSheet, IconExternal, IconCheck, IconAlert, IconRefresh, IconCloud, IconShield, IconSpark, IconEngine, IconWrench, IconChevron } from '../components/icons'
 import { TAHAP_SYNC, pesanTulis } from '../lib/sync'
+import { useSyncUI } from '../lib/syncUI'
 import { cx, relativeTime } from '../lib/analytics'
 
 /**
@@ -59,7 +60,10 @@ function Lipat({ judul, ket, children }) {
 
 const nf = new Intl.NumberFormat('id-ID')
 
-export default function Settings({ onRepairAll, repairing = false, onSync, records, demo, onToggleDemo, syncLaporan = null, syncing = false, syncedAt = null }) {
+export default function Settings({ onRepairAll, repairing = false, onSync, records, demo, onToggleDemo }) {
+  /* status sinkron lewat context (lib/syncUI.js) — perubahannya tidak membangun
+     ulang seluruh halaman di rute lain, hanya panel ini yang ikut render */
+  const { syncing, syncedAt, syncLaporan } = useSyncUI()
   const [url, setUrl] = useState(getEndpoint())
   const [testing, setTesting] = useState(false)
   const [toast, setToast] = useState(null)
