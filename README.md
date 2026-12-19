@@ -165,6 +165,13 @@ dibuka/di-reload (baca-saja) dan saat tombol **Sinkron** ditekan (penuh: kirim a
 tulis ringkasan master → tarik semua sheet). Tidak ada timer dan tidak ada tarikan saat
 tab kembali aktif.
 
+Sejak **v1.13.0** tarikan memakai aksi `syncfast`: saat muat halaman seluruh dataset
+(history + master [+ service] [+ inspeksi]) diambil dalam **satu POST** dengan sidik-jari
+isi (`rev`) tiap sheet — bila tidak berubah, Apps Script hanya membalas `unchanged`
+±100 byte tanpa membaca nilai sel (cache rev 60 detik). Deployment Apps Script lama yang
+belum mengenal `syncfast` otomatis jatuh ke jalur lama (beberapa POST terpisah), jadi
+web tetap berfungsi sebelum Code.gs versi baru di-deploy.
+
 ### Urutan pemasangan (sekali saja)
 
 1. Tempel ulang `apps-script/Code.gs` ke editor Apps Script → **Save**.
@@ -196,9 +203,11 @@ API yang tersedia pada Web App:
 | `ping` | cek koneksi + jumlah baris |
 | `history` | ambil semua baris (dipakai dashboard) |
 | `submit` | tulis satu sesi inspeksi |
+| `submitbatch` | tulis banyak sesi sekaligus (antrean offline, v1.13.0) |
 | `setup` | siapkan/perbaiki header sheet |
 | `syncmaster` | tulis hasil terakhir ke sheet Mesin & Irrigator |
 | `backfill` | isi inspeksi awal dari master (payload: `{tanggal}`) |
+| `syncfast` | **tarikan cepat** (v1.13.0): satu POST untuk history+master+service+inspeksi dengan `rev` masing-masing; bila tidak berubah, balasan hanya ±100 byte tanpa membaca nilai sel (cache rev 60 detik) |
 
 ---
 

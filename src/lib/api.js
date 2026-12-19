@@ -60,6 +60,18 @@ const writeRev = (rev) => {
   }
 }
 
+/* ---- helper untuk sinkron cepat (syncfast) — dipakai src/lib/sync.js ---- */
+export const getHistoryRev = () => readRev()
+
+/** Satu POST untuk semua dataset yang berubah (aksi `syncfast`, Code.gs 1.13.0).
+ *  Melempar error ber-flag `apiError` bila deployment lama belum mengenal aksi —
+ *  pemanggil wajib jatuh ke jalur lama (history/master/svcread terpisah). */
+export async function postSyncFast(revs = {}, { paksa = false, datasets = null } = {}) {
+  const payload = { revs, paksa }
+  if (datasets && datasets.length) payload.datasets = datasets
+  return post({ action: 'syncfast', payload }, 60000)
+}
+
 /** Buang baris kembar (id sama, atau kode+tanggal+sidik jari komponen sama). */
 export function dedupeRecords(records = []) {
   const seen = new Set()
@@ -150,10 +162,40 @@ export async function submitInspection(payload) {
   return record
 }
 
-/** Kirim ulang semua inspeksi yang masih pending di antrean lokal */
+/** Kirim ulang semua inspeksi yang masih pending di antrean lokal.
+ *  1.13.0: bila antrean ≥2, coba SATU POST `submitbatch` dulu (N× lebih cepat).
+ *  Deployment lama yang belum mengenal aksi → jatuh ke kirim serial seperti dulu. */
 export async function flushQueue() {
   const pending = (readCache().records || []).filter((r) => r.pending)
   if (!pending.length || !getEndpoint()) return { sent: 0, failed: pending.length, remaining: pending.length }
+  if (pending.length >= 2) {
+    try {
+      const bersih = pending.map((rec) => {
+        const clean = { ...rec }
+        delete clean.pending
+        delete clean.id
+        return clean
+      })
+      const json = await post({ action: 'submitbatch', payload: { records: bersih } }, 90000)
+      const hasil = json.result || {}
+      const tersimpan = Array.isArray(hasil.records) ? hasil.records : []
+      if (tersimpan.length) {
+        const peta = new Map(tersimpan.map((s) => [s.clientId || s.id, s]))
+        const cache = readCache()
+        cache.records = (cache.records || []).map((r) => {
+          const s = r.pending ? peta.get(r.clientId) : null
+          return s ? { ...s, id: s.id || r.id, clientId: r.clientId, pending: false } : r
+        })
+        writeCache(cache)
+      }
+      const remaining = (readCache().records || []).filter((r) => r.pending).length
+      return { sent: tersimpan.length, failed: hasil.failed || 0, remaining }
+    } catch (e) {
+      /* Galat apa pun (deployment lama belum mengenal `submitbatch`, jaringan,
+         timeout) → jatuh ke kirim serial di bawah. Idempoten clientId membuat
+         pengulangan aman: baris yang ternyata sudah masuk tidak bertambah. */
+    }
+  }
   let sent = 0, failed = 0, streak = 0
   for (const rec of pending) {
     try {
@@ -195,43 +237,7 @@ export async function fetchHistory({ silent = false, force = false } = {}) {
        karena percaya datanya sudah berubah, jadi jangan pernah menjawab “tidak berubah”. */
     const rev = force ? '' : readRev()
     const json = await post({ action: 'history', payload: { rev } }, 30000)
-    // Inspections may have been queued while the request was in flight.
-    const cached = readCache()
-    const local = cached.records || []
-    const pending = local.filter((r) => r.pending)
-
-    if (json.unchanged && local.length) {
-      const syncedAt = new Date().toISOString()
-      const records = sortRecords(local)
-      writeCache({ records, syncedAt })
-      return { records, syncedAt, offline: false, pending: pending.length, unchanged: true }
-    }
-
-    const fresh = expandRecords(json.records || [], json.kmap)
-
-    /* ---- JARING PENGAMAN: balasan kosong tidak boleh mengosongkan layar ----
-       Bila sheet tiba-tiba terbaca 0 baris (deploy Apps Script salah, kuota,
-       sheet sedang dikosongkan orang lain, atau balasan terpotong) sedangkan
-       cache lokal masih berisi data, JANGAN timpa cache. Tampilkan data lama
-       + tandai galat supaya pengguna tahu ada yang tidak beres. */
-    if (!fresh.length && local.length) {
-      return {
-        records: sortRecords(local),
-        syncedAt: cached.syncedAt || null,
-        offline: false,
-        pending: pending.length,
-        unchanged: true,
-        kosongDiSheet: true,
-        error: 'Sheet “Data Inspeksi” terbaca kosong — data lama di perangkat tetap dipakai.',
-      }
-    }
-    /* buang pending yang ternyata SUDAH masuk sheet (clientId sama) → tidak dobel di layar */
-    const serverIds = new Set(fresh.map((r) => r.clientId || r.id).filter(Boolean))
-    const stillPending = pending.filter((r) => !serverIds.has(r.clientId))
-    const records = sortRecords([...stillPending, ...fresh])
-    const stored = writeCache({ records, syncedAt: new Date().toISOString() })
-    writeRev(stored === 'full' ? json.rev || '' : '')
-    return { records, syncedAt: new Date().toISOString(), offline: false, pending: stillPending.length, unchanged: false }
+    return terapkanHistoryJson(json)
   } catch (e) {
     if (silent) {
       const c = readCache()
@@ -239,6 +245,68 @@ export async function fetchHistory({ silent = false, force = false } = {}) {
     }
     throw e
   }
+}
+
+/**
+ * Terapkan balasan `history` (dari aksi `history` MAUPUN bagian `history`
+ * dalam balasan `syncfast`) ke cache lokal + hasil siap pakai.
+ * Dipakai bersama oleh fetchHistory() dan sinkron cepat di src/lib/sync.js.
+ */
+export function terapkanHistoryJson(json = {}) {
+  // Inspections may have been queued while the request was in flight.
+  const cached = readCache()
+  const local = cached.records || []
+  const pending = local.filter((r) => r.pending)
+
+  if (json.unchanged && local.length) {
+    const syncedAt = new Date().toISOString()
+    const records = sortRecords(local)
+    writeCache({ records, syncedAt })
+    return { records, syncedAt, offline: false, pending: pending.length, unchanged: true }
+  }
+
+  const fresh = expandRecords(json.records || [], json.kmap)
+
+  /* ---- JARING PENGAMAN: balasan kosong tidak boleh mengosongkan layar ----
+     Bila sheet tiba-tiba terbaca 0 baris (deploy Apps Script salah, kuota,
+     sheet sedang dikosongkan orang lain, atau balasan terpotong) sedangkan
+     cache lokal masih berisi data, JANGAN timpa cache. Tampilkan data lama
+     + tandai galat supaya pengguna tahu ada yang tidak beres. */
+  if (!fresh.length && local.length) {
+    return {
+      records: sortRecords(local),
+      syncedAt: cached.syncedAt || null,
+      offline: false,
+      pending: pending.length,
+      unchanged: true,
+      kosongDiSheet: true,
+      error: 'Sheet “Data Inspeksi” terbaca kosong — data lama di perangkat tetap dipakai.',
+    }
+  }
+  /* buang pending yang ternyata SUDAH masuk sheet (clientId sama) → tidak dobel di layar */
+  const serverIds = new Set(fresh.map((r) => r.clientId || r.id).filter(Boolean))
+  const stillPending = pending.filter((r) => !serverIds.has(r.clientId))
+  const records = sortRecords([...stillPending, ...fresh])
+  const stored = writeCache({ records, syncedAt: new Date().toISOString() })
+  writeRev(stored === 'full' ? json.rev || '' : '')
+  return { records, syncedAt: new Date().toISOString(), offline: false, pending: stillPending.length, unchanged: false }
+}
+
+/** Terapkan bagian `master` dari balasan `syncfast` (bentuk sama dengan aksi `master`). */
+export function terapkanMasterHasil(hasil = {}) {
+  const cache = readMasterCache()
+  if (hasil.unchanged) {
+    const syncedAt = new Date().toISOString()
+    if (cache) writeMasterCache({ ...cache, syncedAt })
+    return { live: cache?.live || null, syncedAt, offline: false, unchanged: true }
+  }
+  /* jangan pernah menimpa cache dengan balasan yang tidak berisi data unit */
+  if (!Array.isArray(hasil.mesin) && !Array.isArray(hasil.irrigator)) {
+    return { live: cache?.live || null, syncedAt: cache?.syncedAt || null, offline: false, error: 'Balasan master kosong' }
+  }
+  const syncedAt = new Date().toISOString()
+  writeMasterCache({ live: hasil, syncedAt })
+  return { live: hasil, syncedAt, offline: false }
 }
 
 export function readLocalHistory() {
@@ -338,18 +406,8 @@ export async function fetchMasterLive({ silent = false, force = false } = {}) {
     const json = await post({ action: 'master', payload: { rev } }, 45000)
     const hasil = json.result || {}
     /* `unchanged` boleh dikirim di tingkat atas maupun di dalam result */
-    if (json.unchanged || hasil.unchanged) {
-      const syncedAt = new Date().toISOString()
-      if (cache) writeMasterCache({ ...cache, syncedAt })
-      return { live: cache?.live || null, syncedAt, offline: false, unchanged: true }
-    }
-    /* jangan pernah menimpa cache dengan balasan yang tidak berisi data unit */
-    if (!Array.isArray(hasil.mesin) && !Array.isArray(hasil.irrigator)) {
-      return { live: cache?.live || null, syncedAt: cache?.syncedAt || null, offline: false, error: 'Balasan master kosong' }
-    }
-    const syncedAt = new Date().toISOString()
-    writeMasterCache({ live: hasil, syncedAt })
-    return { live: hasil, syncedAt, offline: false }
+    if (json.unchanged) hasil.unchanged = true
+    return terapkanMasterHasil(hasil)
   } catch (e) {
     return { live: cache?.live || null, syncedAt: cache?.syncedAt || null, offline: true, error: e.message }
   }

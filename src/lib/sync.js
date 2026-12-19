@@ -17,8 +17,13 @@
  * Kegagalan satu tahap tidak menghentikan tahap lain: semuanya dilaporkan di
  * `laporan` supaya pengguna tahu bagian mana yang belum tersinkron.
  */
-import { flushQueue, fetchHistory, fetchMasterLive, syncMaster } from './api'
-import { fetchServiceData } from './service'
+import {
+  flushQueue, fetchHistory, fetchMasterLive, syncMaster,
+  postSyncFast, getHistoryRev, readMasterCache,
+  terapkanHistoryJson, terapkanMasterHasil,
+} from './api'
+import { fetchServiceData, parseServiceResult, writeServiceCache, setServiceRev, getServiceRev, readServiceCache } from './service'
+import { getInspeksiRev, terapkanInspeksiResult } from './inspeksi'
 import { getEndpoint } from './config'
 
 /** Susunan tahap — dipakai UI untuk menampilkan apa saja yang disinkronkan. */
@@ -65,6 +70,8 @@ const kosong = () => ({
   master: { ok: false, unit: 0, live: false, syncedAt: null, liveData: null, error: '' },
   riwayat: { ok: false, jumlah: 0, records: null, syncedAt: null, error: '' },
   service: { ok: false, data: null, unit: 0, log: 0, error: '' },
+  /* inspeksi bulanan — hanya bila diminta (dilewati pada sinkron biasa) */
+  inspeksi: { ok: true, jumlah: 0, unchanged: false, error: '', dilewati: true },
   galat: [],
 })
 
@@ -83,9 +90,15 @@ const kosong = () => ({
  * @param {boolean} [opts.paksa] true = minta data penuh (rev dikosongkan). Tarikan
  *   tarikan saat muat halaman cukup mengirim `rev` terakhir: bila sheet tidak berubah, Apps Script
  *   menjawab ±80 byte, bukan 115 kB riwayat + 40 kB master.
+ * @param {boolean} [opts.inspeksi] true = ikut menarik sheet “Inspeksi Bulanan”
+ *   (dipakai saat rute inspeksi-bulanan; tarikan biasa tidak menariknya).
  * @returns {Promise<Object>} laporan lengkap (lihat `kosong()`)
  */
-export async function syncAll({ onTahap, tulisMaster = false, paksa = tulisMaster, service = true } = {}) {
+/* Deployment Apps Script lama belum mengenal aksi `syncfast`; begitu ditolak
+   sekali, jalur cepat dimatikan untuk sesi ini (tidak mencoba tiap sinkron). */
+let syncFastDitolak = false
+
+export async function syncAll({ onTahap, tulisMaster = false, paksa = tulisMaster, service = true, inspeksi = false } = {}) {
   const laporan = kosong()
   const t0 = Date.now()
   const lapor = (tahap, ok, error = '') => {
@@ -182,14 +195,137 @@ export async function syncAll({ onTahap, tulisMaster = false, paksa = tulisMaste
     laporan.service = { ok: true, data: null, unit: 0, log: 0, error: '', dilewati: true }
   }
 
-  // Antrean selesai lebih dulu: riwayat harus mencakup cek fisik yang baru dikirim.
+  /* Antrean selesai lebih dulu: riwayat harus mencakup cek fisik yang baru dikirim. */
   onTahap?.('riwayat', 'mulai')
   if (service) onTahap?.('service', 'mulai')
-  const riwayatPromise = tarikRiwayat()
-  const servicePromise = tarikServiceDiminta()
+  onTahap?.('master', 'mulai')
 
-  /* Hanya master yang bergantung pada penulisan ringkasan. Riwayat & service
-     membaca sheet yang berbeda dan tidak perlu menunggu operasi ini. */
+  /* ============ TARIK CEPAT — `syncfast` (Code.gs 1.13.0) ============
+     Satu POST membawa beberapa dataset sekaligus beserta rev masing-masing;
+     bila isi sheet tidak berubah, Apps Script membalas `unchanged` (±100 byte)
+     tanpa membaca nilai sel (cache rev 60 detik). Susunan yang dipakai:
+       · muat halaman (tanpa tulis) → SEMUA dataset dalam SATU POST;
+       · Sinkron manual → history+service(+inspeksi) berjalan PARALEL dengan
+         penulisan ringkasan master, lalu dataset `master` ditarik SESUDAH
+         penulisan selesai (sheet master tidak pernah terbaca setengah tulis);
+       · deployment lama menolak aksinya → jatuh ke jalur lama persis seperti
+         semula (baca paralel dengan tulis; jalur cepat dimatikan sesi ini). */
+  const datasets = ['history', 'master']
+  if (service) datasets.push('service')
+  if (inspeksi) datasets.push('inspeksi')
+
+  /** Jalankan SATU POST syncfast untuk `grup` dataset lalu terapkan hasilnya.
+   *  @returns {Promise<boolean>} true bila POST selesai dan semua dataset ada */
+  const jalankanCepat = async (grup) => {
+    try {
+      const revs = {
+        history: paksa ? '' : getHistoryRev(),
+        master: paksa ? '' : (readMasterCache()?.live?.rev || ''),
+        service: paksa ? '' : getServiceRev(),
+        inspeksi: paksa ? '' : getInspeksiRev(),
+      }
+      const json = await postSyncFast(revs, { paksa, datasets: grup })
+      const r = json.result || {}
+
+      if (grup.includes('history')) {
+        if (r.history?.error) {
+          laporan.riwayat = { ok: false, jumlah: 0, records: null, syncedAt: null, error: r.history.error }
+          lapor('riwayat', false, r.history.error)
+        } else if (r.history) {
+          const h = terapkanHistoryJson(r.history)
+          laporan.riwayat = {
+            ok: !h.error,
+            jumlah: h.records?.length || 0,
+            records: h.records || null,
+            syncedAt: h.syncedAt || null,
+            unchanged: !!h.unchanged,
+            error: h.error || '',
+          }
+          lapor('riwayat', laporan.riwayat.ok, laporan.riwayat.error)
+          onTahap?.('riwayat', 'selesai')
+        }
+      }
+
+      if (grup.includes('master')) {
+        if (r.master?.error) {
+          laporan.master = { ok: false, unit: 0, live: false, syncedAt: null, liveData: null, error: r.master.error }
+          lapor('master', false, r.master.error)
+        } else if (r.master) {
+          const m = terapkanMasterHasil(r.master)
+          laporan.master = {
+            ok: !!m.live && !m.error,
+            unit: (m.live?.mesin?.length || 0) + (m.live?.irrigator?.length || 0),
+            live: !!m.live,
+            syncedAt: m.syncedAt || null,
+            unchanged: !!m.unchanged,
+            liveData: m.live || null,
+            error: m.error || (m.live ? '' : 'Master belum pernah ditarik'),
+          }
+          lapor('master', laporan.master.ok, laporan.master.error)
+          onTahap?.('master', 'selesai')
+        }
+      }
+
+      if (grup.includes('service')) {
+        if (r.service?.error) {
+          laporan.service = { ok: false, data: null, unit: 0, log: 0, error: r.service.error }
+          lapor('service', false, r.service.error)
+        } else if (r.service?.unchanged) {
+          /* sheet tidak berubah → pakai cache; `data: null` supaya state tidak
+             ditimpa percuma (halaman Service memakai cache yang sama) */
+          const c = readServiceCache()
+          laporan.service = { ok: true, data: null, unchanged: true, unit: c?.units?.length || 0, log: c?.log?.length || 0, error: '' }
+          onTahap?.('service', 'selesai')
+        } else if (r.service) {
+          if (r.service.rev) setServiceRev(r.service.rev)
+          const data = parseServiceResult(r.service, { master: [] })
+          writeServiceCache(data)
+          laporan.service = { ok: true, data, unit: data.units?.length || 0, log: data.log?.length || 0, error: '' }
+          onTahap?.('service', 'selesai')
+        }
+      } else if (!service) {
+        laporan.service = { ok: true, data: null, unit: 0, log: 0, error: '', dilewati: true }
+      }
+
+      if (r.inspeksi) {
+        if (r.inspeksi.error && !r.inspeksi.unchanged) {
+          laporan.inspeksi = { ok: false, jumlah: 0, unchanged: false, error: r.inspeksi.error, dilewati: false }
+          lapor('inspeksi', false, r.inspeksi.error)
+        } else {
+          const d = terapkanInspeksiResult(r.inspeksi)
+          laporan.inspeksi = { ok: !d.error, jumlah: d.rows?.length || 0, unchanged: !!d.unchanged, error: d.error || '', dilewati: false }
+          if (d.error) lapor('inspeksi', false, d.error)
+        }
+      }
+
+      /* dataset yang diminta tapi tidak muncul sama sekali → gagal → jalur lama */
+      const kurang = grup.filter((d) => !r[d])
+      if (kurang.length) throw new Error(`syncfast tidak mengembalikan: ${kurang.join(', ')}`)
+      return true
+    } catch (e) {
+      /* Deployment lama (aksi tak dikenal) → matikan jalur cepat untuk sesi ini.
+         Galat jaringan/timpa juga jatuh ke jalur lama — tarikan idempoten. */
+      if (e.apiError && /Aksi tidak dikenal/i.test(e.message || '')) syncFastDitolak = true
+      laporan.galat.push(`syncfast: ${e.message} — memakai jalur tarikan lama`)
+      return false
+    }
+  }
+
+  let bacaCepat = null
+  let riwayatPromise = null
+  let servicePromise = null
+  if (!syncFastDitolak) {
+    /* Tanpa tulis master → semua dataset dalam satu POST. Dengan tulis master
+       → kelompok tanpa `master` dulu (paralel dengan penulisan). */
+    const grupA = tulisMaster ? datasets.filter((d) => d !== 'master') : datasets
+    bacaCepat = jalankanCepat(grupA)
+  } else {
+    /* jalur lama persis urutan historis: riwayat & service paralel dengan tulis */
+    riwayatPromise = tarikRiwayat()
+    servicePromise = tarikServiceDiminta()
+  }
+
+  /* Hanya master yang bergantung pada penulisan ringkasan. */
   if (tulisMaster) {
     onTahap?.('tulis', 'mulai')
     try {
@@ -203,8 +339,19 @@ export async function syncAll({ onTahap, tulisMaster = false, paksa = tulisMaste
     onTahap?.('tulis', 'selesai')
   }
 
-  onTahap?.('master', 'mulai')
-  await Promise.all([tarikMaster(), riwayatPromise, servicePromise])
+  let cepatSelesai = false
+  if (bacaCepat) {
+    const okA = await bacaCepat
+    let okB = true
+    /* master ditarik sesudah penulisan selesai (bila kelompok pertama sukses) */
+    if (okA && tulisMaster && !syncFastDitolak) okB = await jalankanCepat(['master'])
+    cepatSelesai = okA && okB
+  }
+
+  /* ============ jalur lama (fallback): 3–4 POST terpisah, paralel ============ */
+  if (!cepatSelesai) {
+    await Promise.all([tarikMaster(), riwayatPromise || tarikRiwayat(), servicePromise || tarikServiceDiminta()])
+  }
 
   laporan.ms = Date.now() - t0
   laporan.selesai = new Date().toISOString()

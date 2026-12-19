@@ -8,7 +8,8 @@
  *      master, lalu tarik semua sheet (rev dikosongkan).
  *
  * Uji ini memastikan:
- *   1. saat muat: semua sheet ditarik (history, master, svcread) tanpa menulis;
+ *   1. saat muat: sheet ditarik (1× syncfast — atau history+master bila
+ *      deployment lama) tanpa menulis;
  *   2. saat menganggur, saat tab kembali aktif/focus, dan setelah menunggu
  *      beberapa saat TIDAK ada permintaan baru (tidak ada auto-sync);
  *   3. tombol Sinkron meminta data penuh + menulis ringkasan master;
@@ -64,7 +65,12 @@ const buka = async (browser) => {
         if (/\/exec/.test(String(rq instanceof Request ? rq.url : rq))) {
           const teks = await res.clone().text()
           const b = JSON.parse(body || '{}')
-          window.__execLog.push({ action: b.action, rev: b.payload?.rev ?? '', bytes: teks.length })
+          /* 1.13.0: tarikan memakai `syncfast` (payload.revs) selain aksi lama
+             (payload.rev). Rev kosong = permintaan data penuh. */
+          const rev = b.payload?.rev ?? (b.payload?.revs
+            ? (Object.values(b.payload.revs || {}).some((v) => v) ? 'rev' : '')
+            : '')
+          window.__execLog.push({ action: b.action, rev, bytes: teks.length })
         }
       } catch { /* bukan JSON — abaikan */ }
       return res
@@ -108,12 +114,16 @@ const jalankan = async () => {
   await page.waitForTimeout(6000)
 
   log = await ambilLog()
-  const saatMuat = log.filter((l) => ['history', 'master', 'svcread'].includes(l.action))
+  const saatMuat = log.filter((l) => ['history', 'master', 'svcread', 'syncfast'].includes(l.action))
   const aksiTulis = log.filter((l) => ['syncmaster', 'submit', 'repair', 'repairall', 'svcrepair', 'swapunit'].includes(l.action))
+  /* 1.13.0: tarikan saat muat = SATU syncfast (history+master), ATAU bila
+     deployment lama — dua aksi terpisah seperti sebelumnya. */
+  const adaCepat = saatMuat.some((l) => l.action === 'syncfast')
+  const adaLama = saatMuat.some((l) => l.action === 'history') && saatMuat.some((l) => l.action === 'master')
   cek(
-    saatMuat.length >= 2,
+    adaCepat || adaLama,
     'muat halaman menarik sheet (history & master)',
-    saatMuat.map((l) => `${l.action}(${l.rev ? 'rev' : 'penuh'}, ${l.bytes} B)`).join(' · ')
+    saatMuat.map((l) => `${l.action}(${l.rev ? 'rev' : 'penuh'}, ${l.bytes} B)`).join(' · ') || 'tidak ada tarikan'
   )
   cek(aksiTulis.length === 0, 'muat halaman tidak menulis apa pun ke sheet', aksiTulis.map((l) => l.action).join(', ') || 'tidak ada aksi tulis')
 
@@ -146,18 +156,20 @@ const jalankan = async () => {
   /* ---- 2. tombol Sinkron = data penuh ---- */
   await sinkron(page)
   log = await ambilLog()
-  const sinkronLog = log.filter((l) => l.action === 'history' || l.action === 'master')
+  /* 1.13.0: Sinkron manual memakai syncfast (paksa → revs kosong = penuh);
+     deployment lama memakai aksi history+master terpisah. */
+  const sinkronLog = log.filter((l) => ['history', 'master', 'syncfast'].includes(l.action))
   const tulisMaster = log.filter((l) => l.action === 'syncmaster')
   cek(tulisMaster.length >= 1, 'Sinkron menulis ringkasan master ke sheet', `${tulisMaster.length} panggilan syncmaster`)
   cek(
-    sinkronLog.length >= 2 && sinkronLog.every((l) => l.rev === ''),
+    sinkronLog.length >= 1 && sinkronLog.every((l) => l.rev === ''),
     'Sinkron selalu minta data penuh',
     sinkronLog.map((l) => `${l.action}(${l.rev ? 'rev' : 'penuh'}, ${l.bytes} B)`).join(' · ')
   )
   cek(
-    sinkronLog.some((l) => l.action === 'history' && l.bytes > 10000),
+    sinkronLog.some((l) => (l.action === 'history' || l.action === 'syncfast') && l.bytes > 10000),
     'Sinkron manual menerima riwayat penuh',
-    `${sinkronLog.find((l) => l.action === 'history')?.bytes || 0} byte`
+    `${sinkronLog.find((l) => l.action === 'history' || l.action === 'syncfast')?.bytes || 0} byte`
   )
 
   const akhir = await cache()

@@ -31,7 +31,10 @@ try {
   await manual.waitFor({ state: 'visible' })
   await p.waitForFunction(() => ![...document.querySelectorAll('button')].some((b) => (b.textContent || '').includes('Menulis…')))
   assert.equal(requests.filter((x) => x === 'syncmaster').length, 1, JSON.stringify(requests))
-  for (const act of ['master', 'history', 'svcread']) assert.ok(requests.includes(act), `tarikan ${act} hilang: ${requests}`)
+  /* 1.13.0: tarikan bisa berupa SATU syncfast (history+master+service) atau,
+     bila deployment lama, tiga aksi terpisah seperti sebelumnya. */
+  const adaTarikan = requests.includes('syncfast') || ['master', 'history', 'svcread'].every((a) => requests.includes(a))
+  assert.ok(adaTarikan, `tarikan sheet hilang: ${requests}`)
   requests.length = 0
   await p.locator('[data-sync]').first().click()
   await p.waitForTimeout(100)

@@ -123,6 +123,9 @@ export default function App() {
           tulisMaster,
           paksa,
           service: service ?? (!silent || routeRef.current === 'service'),
+          /* inspeksi bulanan hanya ditarik bersama Sinkron saat halamannya aktif;
+             tarikan halaman lain tidak perlu (hemat baca sheet) */
+          inspeksi: routeRef.current === 'inspeksi-bulanan',
         })
 
         /* web → sheet: antrean inspeksi yang tertunda */
