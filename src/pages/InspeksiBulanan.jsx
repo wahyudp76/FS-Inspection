@@ -43,10 +43,18 @@ const relatif = (iso) => {
 }
 
 export default function InspeksiBulanan({ units = [], masterSiap = true, notify, bukaFormAwal, pilihUnitSignal = 0 }) {
-  const [baris, setBaris] = useState([])
-  const [memuat, setMemuat] = useState(true)
+  /* CACHE-FIRST (v1.13.x): catatan terakhir dari perangkat langsung dirender
+     pada baris pertama — jaringan hanya memperbarui di latar belakang. Dulu
+     state selalu mulai kosong dan menunggu jawaban jaringan (0,5–2 dtk), jadi
+     tab ini selalu menampilkan kerangka sebentar walau datanya sudah ada di
+     localStorage (cache hanya dipakai bila jaringan gagal). */
+  const cacheAwal = useMemo(() => {
+    try { return readInspeksiCache() } catch { return null }
+  }, [])
+  const [baris, setBaris] = useState(() => (Array.isArray(cacheAwal?.rows) && cacheAwal.rows.length ? cacheAwal.rows : []))
+  const [memuat, setMemuat] = useState(() => !(Array.isArray(cacheAwal?.rows) && cacheAwal.rows.length))
   const [galat, setGalat] = useState('')
-  const [syncedAt, setSyncedAt] = useState('')
+  const [syncedAt, setSyncedAt] = useState(() => cacheAwal?.syncedAt || cacheAwal?.savedAt || '')
   const [tab, setTab] = useState('cakupan') // cakupan | riwayat
   const scrollCakupan = useRef(false)
   const [cari, setCari] = useState('')

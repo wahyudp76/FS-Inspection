@@ -9,6 +9,18 @@ const InspeksiBulanan = lazy(() => import('./pages/InspeksiBulanan'))
 const History = lazy(() => import('./pages/History'))
 const Service = lazy(() => import('./pages/Service'))
 const Settings = lazy(() => import('./pages/Settings'))
+
+/* Potongan halaman lain diambil lebih dulu saat browser menganggur — membuka
+   tab tidak lagi menampilkan kerangka “Memuat halaman…” sambil mengunduh chunk
+   (jeda sepersekian pada kunjungan pertama tiap sesi). Impor identik dengan
+   lazy() di atas → Vite menyatukan URL chunk-nya, pemuatan kedua tidak dobel. */
+const PREFETCH_RUTE = [
+  () => import('./pages/Inspection'),
+  () => import('./pages/InspeksiBulanan'),
+  () => import('./pages/History'),
+  () => import('./pages/Service'),
+  () => import('./pages/Settings'),
+]
 import assetsData from './data/assets.json'
 import { readLocalHistory, sortRecords, readMasterCache, masterCacheAge, repairAll } from './lib/api'
 import { readServiceCache } from './lib/service'
@@ -214,6 +226,17 @@ export default function App() {
     if (!getEndpoint()) return
     doSync({ silent: true })
   }, [doSync])
+
+  /* prefetch chunk rute saat idle (sekali per sesi) — lihat PREFETCH_RUTE */
+  useEffect(() => {
+    const jalan = () => PREFETCH_RUTE.forEach((imp) => imp().catch(() => { /* chunk gagal: biarkan lazy biasa */ }))
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(jalan, { timeout: 4000 })
+      return () => window.cancelIdleCallback?.(id)
+    }
+    const t = setTimeout(jalan, 2500)
+    return () => clearTimeout(t)
+  }, [])
 
   const handleSubmitted = useCallback((rec) => {
     setRecords((prev) => {
