@@ -99,6 +99,14 @@ Tahap 2–4 berjalan bersamaan, jadi satu klik biasanya selesai dalam hitungan d
 salah satu sheet bermasalah, tahap lain tetap jalan dan hasilnya dilaporkan — mis.
 `Sinkron sebagian (1,2 dtk): master 274 unit · 276 inspeksi · gagal: Service engine`.
 
+**v1.13.0 — sinkron cepat.** Tarikan memakai satu permintaan `syncfast` yang membawa
+history + master + service + inspeksi sekaligus. Setiap sheet punya sidik jari isi
+(`rev`): kalau tidak berubah, server hanya membalas `unchanged` ±100 byte (tanpa membaca
+isi sheet), jadi membuka ulang halaman atau menekan Sinkron berulang jadi jauh lebih
+cepat. Bila Apps Script belum di-deploy ulang, web otomatis memakai cara lama — tidak
+perlu takut rusak. Antrean offline ≥2 baris juga dikirim dalam satu permintaan
+(`submitbatch`), bukan satu per satu.
+
 Tempat melihat rinciannya: **Pengaturan ▸ Sinkronisasi (satu tombol)** — ada status tiap
 tahap, jumlah baris/unit yang ditarik, pesan galat, dan sisa antrean lokal.
 

@@ -132,15 +132,39 @@ export function tulisInspeksiCache(data) {
 }
 
 /* ------------------------------ akses API ------------------------------ */
-export async function fetchInspeksiData() {
+/* 1.13.0: rev inspeksi bulanan — balasan `unchanged` bila sheet tidak berubah */
+const LS_INS_REV = 'fsi:inspeksi-rev'
+export const getInspeksiRev = () => {
+  try { return localStorage.getItem(LS_INS_REV) || '' } catch { return '' }
+}
+export const setInspeksiRev = (rev) => {
+  try {
+    if (rev) localStorage.setItem(LS_INS_REV, String(rev))
+    else localStorage.removeItem(LS_INS_REV)
+  } catch { /* abaikan */ }
+}
+
+export async function fetchInspeksiData({ force = false } = {}) {
   if (!getEndpoint()) {
     const err = new Error('Endpoint Apps Script belum diatur (Pengaturan ▸ Koneksi sheet), jadi inspeksi bulanan belum bisa dibaca.')
     err.kode = 'TANPA_ENDPOINT'
     throw err
   }
-  const json = await postApi({ action: 'insread' }, 45000)
+  const rev = force ? '' : getInspeksiRev()
+  const json = await postApi({ action: 'insread', payload: { rev } }, 45000)
   if (json && json.ok === false) throw new Error(json.error || 'Gagal membaca sheet “Inspeksi Bulanan”.')
-  const r = (json && json.result) || {}
+  return terapkanInspeksiResult((json && json.result) || {})
+}
+
+/** Terapkan balasan `insread` (atau bagian `inspeksi` dari `syncfast`). */
+export function terapkanInspeksiResult(r = {}) {
+  if (r.unchanged) {
+    const cached = readInspeksiCache()
+    if (cached) return { ...cached, unchanged: true }
+    /* rev ada tapi cache hilang → jangan menulis baris kosong ke cache */
+    return { rows: [], syncedAt: null, unchanged: true, error: 'Cache inspeksi hilang di perangkat — tarik ulang (Sinkron).' }
+  }
+  if (r.rev) setInspeksiRev(r.rev)
   const rows = parseInspeksi(r.header || headerInspeksi, r.rows || [])
   const data = { rows, syncedAt: new Date().toISOString(), error: r.error || '' }
   tulisInspeksiCache(data)

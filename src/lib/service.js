@@ -17,6 +17,19 @@ import { postApi, SERVICE_CACHE_V } from './api'
 import { tsMs } from './time'
 
 const LS_SERVICE = 'fsi:service-cache'
+const LS_SERVICE_REV = 'fsi:service-rev'
+
+/* ---- rev service (1.13.0): sidik jari isi tb_service1/2/3 dari Apps Script.
+   Bila rev sama → balasan `unchanged` (±100 byte, bukan ±53 kB). */
+export const getServiceRev = () => {
+  try { return localStorage.getItem(LS_SERVICE_REV) || '' } catch { return '' }
+}
+export const setServiceRev = (rev) => {
+  try {
+    if (rev) localStorage.setItem(LS_SERVICE_REV, String(rev))
+    else localStorage.removeItem(LS_SERVICE_REV)
+  } catch { /* abaikan */ }
+}
 
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
 const BULAN_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
@@ -1569,7 +1582,7 @@ export function readServiceCache() {
   }
 }
 
-function writeServiceCache(data) {
+export function writeServiceCache(data) {
   try {
     localStorage.setItem(LS_SERVICE, JSON.stringify({ ...data, v: SERVICE_CACHE_V }))
   } catch {
@@ -1582,37 +1595,9 @@ function writeServiceCache(data) {
   }
 }
 
-/**
- * Ambil data service terbaru (tb_service1 + tb_service2) lewat Apps Script.
- * Browser tidak bisa membaca CSV gviz langsung (CORS), jadi endpoint yang membaca
- * kedua sheet sekaligus lalu mengirim header + barisnya.
- */
-/* Satu permintaan `svcread` dipakai bersama oleh semua pemanggil yang
-   berbarengan (tarikan halaman, halaman Service, tarikSetelahCatat).
-   `svcread` belum punya `rev`/ETag sehingga tiap panggilan = ±53 kB; tanpa
-   penjaga ini halaman Service memanggilnya 2–3 kali sekaligus (v1.9.23). */
-let svcInFlight = null
-
-function bacaSvcRaw() {
-  if (svcInFlight) return svcInFlight
-  svcInFlight = postApi({ action: 'svcread' }, 45000).finally(() => {
-    /* dilepas setelah selesai supaya pengguna berikutnya (mis. tombol Sinkron
-       atau tarikSetelahCatat) benar-benar membaca ulang sheet */
-    svcInFlight = null
-  })
-  return svcInFlight
-}
-
-export async function fetchServiceData({ master = [] } = {}) {
-  if (!getEndpoint()) {
-    const err = new Error(
-      'Endpoint Apps Script belum diatur. Isi di menu Pengaturan ▸ Koneksi sheet, lalu pastikan Code.gs versi 1.6.0 sudah di-deploy (New version).'
-    )
-    err.kode = 'TANPA_ENDPOINT'
-    throw err
-  }
-  const json = await bacaSvcRaw()
-  const r = json.result || {}
+/** Ubah hasil mentah `svcread`/`syncfast.service` menjadi data service siap pakai.
+ *  Dipakai bersama oleh fetchServiceData() dan sinkron cepat (sync.js). */
+export function parseServiceResult(r = {}, { master = [] } = {}) {
   const tunda = parseTunda(r.tundaHeader || [], r.tundaRows || [])
   const intervalHm = r.intervalHm || INTERVAL_HM
   const { units: evalUnits, duplikat, baris } = parseService1(r.evalHeader || [], r.evalRows || [])
@@ -1620,7 +1605,7 @@ export async function fetchServiceData({ master = [] } = {}) {
   /* tb_service1 bisa kosong/terpotong → lengkapi dari tb_service2 + master agar
      unit yang punya catatan service tidak hilang dari layar (v1.9.0) */
   const lengkap = lengkapiUnitDariLog(evalUnits, log, { intervalHm, master })
-  const data = {
+  return {
     units: lengkap.units,
     log,
     /* penundaan pengingat (tb_service3) — riwayat lengkap; penyaringan tanggal
@@ -1640,6 +1625,50 @@ export async function fetchServiceData({ master = [] } = {}) {
     syncedAt: new Date().toISOString(),
     intervalHm,
   }
+}
+
+/**
+ * Ambil data service terbaru (tb_service1 + tb_service2) lewat Apps Script.
+ * Browser tidak bisa membaca CSV gviz langsung (CORS), jadi endpoint yang membaca
+ * kedua sheet sekaligus lalu mengirim header + barisnya.
+ */
+/* Satu permintaan `svcread` dipakai bersama oleh semua pemanggil yang
+   berbarengan (tarikan halaman, halaman Service, tarikSetelahCatat).
+   1.13.0: kini membawa `rev` — bila sheet tidak berubah, balasan hanya
+   ±100 byte (`unchanged`), bukan ±53 kB. Tanpa penjaga ini halaman Service
+   memanggilnya 2–3 kali sekaligus (v1.9.23). */
+let svcInFlight = null
+
+function bacaSvcRaw({ force = false } = {}) {
+  if (svcInFlight) return svcInFlight
+  const rev = force ? '' : getServiceRev()
+  svcInFlight = postApi({ action: 'svcread', payload: { rev } }, 45000).finally(() => {
+    /* dilepas setelah selesai supaya pengguna berikutnya (mis. tombol Sinkron
+       atau tarikSetelahCatat) benar-benar membaca ulang sheet */
+    svcInFlight = null
+  })
+  return svcInFlight
+}
+
+export async function fetchServiceData({ master = [], force = false } = {}) {
+  if (!getEndpoint()) {
+    const err = new Error(
+      'Endpoint Apps Script belum diatur. Isi di menu Pengaturan ▸ Koneksi sheet, lalu pastikan Code.gs versi 1.6.0 sudah di-deploy (New version).'
+    )
+    err.kode = 'TANPA_ENDPOINT'
+    throw err
+  }
+  const json = await bacaSvcRaw({ force })
+  const r = json.result || {}
+  /* 1.13.0: sheet tidak berubah → pakai cache lokal, jangan urai ulang */
+  if (r.unchanged) {
+    const cached = readServiceCache()
+    if (cached) return { ...cached, unchanged: true }
+    /* rev ada tapi cache hilang → jangan menulis data kosong ke cache */
+    return { units: [], log: [], tunda: [], syncedAt: null, unchanged: true, intervalHm: r.intervalHm || INTERVAL_HM, error: 'Cache service hilang di perangkat — tarik ulang (Sinkron).' }
+  }
+  if (r.rev) setServiceRev(r.rev)
+  const data = parseServiceResult(r, { master })
   writeServiceCache(data)
   return data
 }

@@ -57,6 +57,8 @@ Urutan aman: jalankan `dataquality` lebih dulu (ia memuat ulang mock lewat
 | `e2echeck.mjs` | `node tools/e2echeck.mjs` | tulis inspeksi web → sheet, clientId anti-dobel, pembersihan baris uji |
 | `refreshtest.mjs` | `node tools/refreshtest.mjs` | sinkron hanya saat muat halaman & tombol Sinkron; menganggur/tab aktif tidak menarik data |
 | `synctest.mjs` | `node tools/synctest.mjs` | Sinkron mengikuti suntingan sheet di semua skenario |
+| `syncfasttest.mjs` | `node tools/syncfasttest.mjs` | **sinkron cepat v1.13.0**: `syncfast` 1 POST saat muat, `unchanged` <500 byte, cache rev 60 dtk, `submitbatch` idempoten, urutan Sinkron manual (baca paralel tulis, master sesudah), fallback deployment lama |
+| `sync-parallel-test.mjs` | `node tools/sync-parallel-test.mjs` | urutan sinkron sintetis: antrean → tulis → baca paralel, kegagalan per tahap terisolasi, service bisa dilewati |
 | `mastertest.mjs` | `node tools/mastertest.mjs` | master live menang atas snapshot, status otoritatif sheet |
 | `hmreset.mjs` | `BASE=… EP=… node tools/hmreset.mjs` | HM lebih kecil (meter diganti) boleh dicatat & jadwal pakai angka baru |
 | `svcquality.mjs` | `BASE=… EP=… node tools/svcquality.mjs` | baris ganda tb_service2 dibuang, volume per bulan = baris unik |
@@ -80,6 +82,7 @@ Kelompok uji praktis (lihat `package.json`):
 ```bash
 npm run test:data       # dataquality + apicheck + livedata
 npm run test:sync       # refreshtest + synctest + mastertest
+npm run test:syncfast   # syncfasttest + sync-parallel-test (tanpa browser, tanpa data/)
 npm run test:tampilan   # mobilecheck + desktopcheck + themetest + layoutcheck
 npm run test:tombol     # buttonaudit (semua rute, dua viewport)
 TAB_MODE=data|form npm run test:tombol   # khusus tab gabungan “Inspeksi & Unit”

@@ -24,7 +24,19 @@
 /* ====================== KONFIGURASI ====================== */
 var SPREADSHEET_ID = '1mhXxr7cfdnS-A_gJ6E4aixGRSzINdGP94orr-2lL45o'; // Update ZPAS637 (tujuan)
 var SHEET_NAME = 'Data Inspeksi';
-var SCRIPT_VERSION = '1.12.1'; // deduplikasi service: tanggal teks Indonesia
+var SCRIPT_VERSION = '1.13.0'; // sinkron cepat: syncfast 1 panggilan + cache rev 60 dtk + submitbatch
+/* 1.13.0 — SINKRON CEPAT (branch arena/9a019ff3, bukan main):
+     · aksi baru `syncfast`: SATU POST mengembalikan semua dataset yang berubah
+       (history+master+service+inspeksi) — menggantikan 4 POST terpisah.
+     · `svcread`/`insread` kini mendukung `rev` (dulu selalu penuh ±53 kB).
+     · cache rev 60 detik (CacheService): bila klien mengirim rev yang sama
+       dan dimensi sheet (baris×kolom) sama, balasan `unchanged` dikirim TANPA
+       membaca nilai sel — menghemat getValues+stringify yang paling lambat.
+       Batas basi: suntingan manual di sheet maksimal 60 detik pada tarikan
+       otomatis; tombol Sinkron (paksa) selalu membaca penuh. Tulisan lewat
+       web langsung membatalkan cache (bumpRev_).
+     · aksi baru `submitbatch`: kirim banyak inspeksi antrean dalam 1 POST.
+     Semua aksi lama tetap bekerja (kompatibel mundur). */
 /* 1.9.21 — fitur Tukar Unit (1.9.20) DIBATALKAN atas permintaan pemilik sheet:
      aksi "swapread"/"swapunit" dan sheet "Riwayat Tukar" tidak dipakai lagi.
    1.9.14 — HM boleh turun (meter diganti): catatan service tetap diterima. */
@@ -152,10 +164,16 @@ function doPost(e) {
     if (action === 'history') {
       var payloadH = body.payload || {};
       var shH = ensureSheet_(false);
+      /* 1.13.0: jalan pintas cache rev — tanpa membaca nilai sel bila rev+dimensi sama */
+      var murahH = murahDariSheets_([shH]);
+      if (revCacheHit_('history', payloadH.rev, murahH)) {
+        return json_({ ok: true, unchanged: true, rev: String(payloadH.rev), count: shH.getLastRow() - 1 });
+      }
       var records = readHistory_();
       /* Sidik jari dihitung dari ISI sheet (bukan waktu modifikasi file): mengubah
          satu sel WAJIB terlihat oleh web walau DriveApp lambat / gagal. */
       var rev = 'h1:' + sidikIsi_([records, componentIndex_()]);
+      revCachePut_('history', rev, murahH);
       /* Klien sudah punya versi ini → balas sangat kecil (ratusan byte, bukan ~300 KB) */
       if (payloadH.rev && String(payloadH.rev) === rev) {
         return json_({ ok: true, unchanged: true, rev: rev, count: records.length });
@@ -172,6 +190,64 @@ function doPost(e) {
     if (action === 'submit') {
       var rec = writeInspection_(body.payload || {});
       return json_({ ok: true, record: rec });
+    }
+    if (action === 'submitbatch') {
+      /* 1.13.0: kirim banyak antrean lokal dalam SATU POST (dulu N POST serial).
+         Tiap baris tetap lewat writeInspection_ (validasi+idempoten sama). */
+      var daftar = (body.payload && body.payload.records) || [];
+      var tersimpan = [];
+      var gagalBatch = [];
+      for (var bi = 0; bi < daftar.length; bi++) {
+        try { tersimpan.push(writeInspection_(daftar[bi] || {})); }
+        catch (eB) { gagalBatch.push({ index: bi, error: String(eB && eB.message ? eB.message : eB) }); }
+      }
+      return json_({ ok: true, result: { records: tersimpan, sent: tersimpan.length, failed: gagalBatch.length, gagal: gagalBatch }, version: SCRIPT_VERSION });
+    }
+    if (action === 'syncfast') {
+      /* 1.13.0: SATU panggilan untuk semua dataset yang berubah.
+         payload: { revs: {history, master, service, inspeksi}, paksa: bool }
+         Balasan hanya memuat dataset yang berubah; yang sama → {unchanged:true}. */
+      var pF = body.payload || {};
+      var revsF = pF.revs || {};
+      var paksaF = !!pF.paksa;
+      /* dataset yang diminta klien — tarikan saat muat halaman cukup
+         history+master; tombol Sinkron meminta semuanya. Default: semua. */
+      var dsF = (Array.isArray(pF.datasets) && pF.datasets.length)
+        ? pF.datasets
+        : ['history', 'master', 'service', 'inspeksi'];
+      var mintaF = function (n) { return dsF.indexOf(n) >= 0; };
+      var outF = { revs: {}, version: SCRIPT_VERSION, ts: new Date().toISOString() };
+      var semuaSama = true;
+      /* --- history --- */
+      if (mintaF('history')) try {
+        var rH = historyUntukSyncfast_(paksaF ? '' : revsF.history);
+        outF.revs.history = rH.rev;
+        if (rH.unchanged) { outF.history = { unchanged: true, rev: rH.rev, count: rH.count }; }
+        else { semuaSama = false; outF.history = rH; }
+      } catch (eH) { outF.history = { error: String(eH && eH.message ? eH.message : eH) }; semuaSama = false; }
+      /* --- master --- */
+      if (mintaF('master')) try {
+        var rM = masterLive_(paksaF ? '' : revsF.master);
+        outF.revs.master = rM.rev;
+        if (rM.unchanged) { outF.master = { unchanged: true, rev: rM.rev }; }
+        else { semuaSama = false; outF.master = rM; }
+      } catch (eM) { outF.master = { error: String(eM && eM.message ? eM.message : eM) }; semuaSama = false; }
+      /* --- service --- */
+      if (mintaF('service')) try {
+        var rS = serviceRead_(paksaF ? '' : revsF.service);
+        outF.revs.service = rS.rev;
+        if (rS.unchanged) { outF.service = { unchanged: true, rev: rS.rev }; }
+        else { semuaSama = false; outF.service = rS; }
+      } catch (eS) { outF.service = { error: String(eS && eS.message ? eS.message : eS) }; semuaSama = false; }
+      /* --- inspeksi bulanan --- */
+      if (mintaF('inspeksi')) try {
+        var rI = inspeksiBulananRead_(paksaF ? '' : revsF.inspeksi);
+        outF.revs.inspeksi = rI.rev;
+        if (rI.unchanged) { outF.inspeksi = { unchanged: true, rev: rI.rev }; }
+        else { semuaSama = false; outF.inspeksi = rI; }
+      } catch (eI) { outF.inspeksi = { error: String(eI && eI.message ? eI.message : eI) }; semuaSama = false; }
+      outF.unchanged = semuaSama;
+      return json_({ ok: true, result: outF, version: SCRIPT_VERSION });
     }
     if (action === 'update') {
       var recU = updateInspection_(body.payload || {});
@@ -200,13 +276,13 @@ function doPost(e) {
       return json_({ ok: true, result: backfillDariMaster((body.payload || {}).tanggal) });
     }
     if (action === 'svcread') {
-      return json_({ ok: true, result: serviceRead_(), version: SCRIPT_VERSION });
+      return json_({ ok: true, result: serviceRead_((body.payload || {}).rev), version: SCRIPT_VERSION });
     }
     if (action === 'svcrecord') {
       return json_({ ok: true, result: serviceRecord_(body.payload || {}) });
     }
     if (action === 'insread') {
-      return json_({ ok: true, result: inspeksiBulananRead_(), version: SCRIPT_VERSION });
+      return json_({ ok: true, result: inspeksiBulananRead_((body.payload || {}).rev), version: SCRIPT_VERSION });
     }
     if (action === 'insrecord') {
       return json_({ ok: true, result: inspeksiBulananRecord_(body.payload || {}), version: SCRIPT_VERSION });
@@ -656,7 +732,63 @@ function revisiSaatIni_(sh) {
 }
 
 function bumpRev_() {
-  try { CacheService.getScriptCache().remove('fsi:rev'); } catch (e) {}
+  try {
+    var c = CacheService.getScriptCache();
+    c.remove('fsi:rev');
+    /* batalkan cache rev 1.13.0 supaya tulisan lewat web langsung terlihat */
+    ['history', 'master', 'service', 'inspeksi'].forEach(function (d) { c.remove('fsi:rev:' + d); });
+  } catch (e) {}
+}
+
+/* ====================== CACHE REV 60 DETIK (1.13.0) ======================
+   Masalah lama: setiap panggilan baca (history/master/svcread) SELALU membaca
+   semua nilai sel (getValues) lalu JSON.stringify+hash untuk menghitung rev —
+   bahkan bila sheet tidak berubah sama sekali. Itulah penyebab sinkron lambat.
+
+   Solusi: simpan {rev, murah, ts} per dataset di CacheService selama 60 detik.
+   `murah` = dimensi sheet (baris×kolom) — murah dihitung tanpa getValues.
+   Bila klien mengirim rev yang sama + murah sama + umur < 60 dtk → balas
+   `unchanged` TANPA membaca nilai sel. Bila murah berubah (baris ditambah)
+   → baca penuh segera. Suntingan sel manual tanpa perubahan dimensi maksimal
+   basi 60 detik pada tarikan otomatis; tombol Sinkron (paksa, rev kosong)
+   selalu membaca penuh. Tulisan lewat web membatalkan cache via bumpRev_(). */
+var REV_CACHE_TTL_DETIK = 60;
+
+function murahDariSheets_(sheets) {
+  var parts = [];
+  for (var i = 0; i < sheets.length; i++) {
+    var sh = sheets[i];
+    parts.push(sh ? (sh.getLastRow() + 'x' + sh.getLastColumn()) : '0x0');
+  }
+  return parts.join('|');
+}
+
+function revCacheGet_(dataset) {
+  try {
+    var s = CacheService.getScriptCache().get('fsi:rev:' + dataset);
+    if (!s) return null;
+    var c = JSON.parse(s);
+    if (!c || !c.rev) return null;
+    if ((Date.now() - (c.ts || 0)) > REV_CACHE_TTL_DETIK * 1000) return null;
+    return c;
+  } catch (e) { return null; }
+}
+
+function revCachePut_(dataset, rev, murah) {
+  try {
+    CacheService.getScriptCache().put(
+      'fsi:rev:' + dataset,
+      JSON.stringify({ rev: rev, murah: murah, ts: Date.now() }),
+      REV_CACHE_TTL_DETIK
+    );
+  } catch (e) {}
+}
+
+/** true bila balasan `unchanged` boleh dikirim tanpa membaca nilai sel. */
+function revCacheHit_(dataset, clientRev, murah) {
+  if (!clientRev) return false;
+  var c = revCacheGet_(dataset);
+  return !!(c && c.rev === String(clientRev) && c.murah === murah);
 }
 
 /**
@@ -790,6 +922,23 @@ function readHistory_() {
 function countRecords_() {
   var sh = ensureSheet_(false);
   return Math.max(0, sh.getLastRow() - 1);
+}
+
+/** 1.13.0: history untuk aksi `syncfast` — bentuk sama dengan aksi `history`. */
+function historyUntukSyncfast_(clientRev) {
+  var sh = ensureSheet_(false);
+  var murah = murahDariSheets_([sh]);
+  if (revCacheHit_('history', clientRev, murah)) {
+    return { unchanged: true, rev: String(clientRev), count: Math.max(0, sh.getLastRow() - 1) };
+  }
+  var records = readHistory_();
+  var rev = 'h1:' + sidikIsi_([records, componentIndex_()]);
+  revCachePut_('history', rev, murah);
+  if (clientRev && String(clientRev) === rev) {
+    return { unchanged: true, rev: rev, count: records.length };
+  }
+  var pack = kompresiKomponen_(records);
+  return { records: pack.records, kmap: pack.kmap, rev: rev, count: records.length, compressed: true };
 }
 
 /**
@@ -1002,8 +1151,19 @@ function isoRow_(row) {
  *   log*  = sheet "Monitor Kasie FS"    (tb_service2, input kasie)
  * Dikirim sebagai header + baris mentah supaya parse-nya satu tempat di web.
  */
-function serviceRead_() {
+function serviceRead_(clientRev) {
   var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  /* 1.13.0: jalan pintas cache rev (tanpa getValues) */
+  try {
+    var murahS = murahDariSheets_([
+      ss.getSheetByName(SERVICE.evalSheet),
+      ss.getSheetByName(SERVICE.logSheet),
+      ss.getSheetByName(SERVICE.tundaSheet),
+    ]);
+    if (revCacheHit_('service', clientRev, murahS)) {
+      return { unchanged: true, rev: String(clientRev), ts: new Date().toISOString(), intervalHm: SERVICE.intervalHm };
+    }
+  } catch (eM) { murahS = ''; }
   var out = { ts: new Date().toISOString(), intervalHm: SERVICE.intervalHm };
 
   var evalSh = ss.getSheetByName(SERVICE.evalSheet);
@@ -1043,6 +1203,12 @@ function serviceRead_() {
     out.tundaError = String(eT && eT.message ? eT.message : eT);
   }
 
+  /* 1.13.0: rev dari isi baris (dihitung dari data yang sudah dibaca) */
+  out.rev = 's1:' + sidikIsi_([out.evalRows, out.logRows, out.tundaRows]);
+  try { revCachePut_('service', out.rev, murahS || ''); } catch (eP) {}
+  if (clientRev && String(clientRev) === out.rev) {
+    return { unchanged: true, rev: out.rev, ts: out.ts, intervalHm: out.intervalHm };
+  }
   return out;
 }
 
@@ -1091,14 +1257,25 @@ function inspeksiSheet_() {
 }
 
 /** Baca semua baris inspeksi bulanan (header + baris mentah) untuk web. */
-function inspeksiBulananRead_() {
+function inspeksiBulananRead_(clientRev) {
   var out = { ts: new Date().toISOString() };
+  var murahI = '';
+  try {
+    var ss0 = SpreadsheetApp.openById(SPREADSHEET_ID);
+    murahI = murahDariSheets_([ss0.getSheetByName(INSP.sheet)]);
+    if (revCacheHit_('inspeksi', clientRev, murahI)) {
+      return { unchanged: true, rev: String(clientRev), ts: out.ts };
+    }
+  } catch (eM) {}
   try {
     var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
     var sh = ss.getSheetByName(INSP.sheet);
     if (!sh || sh.getLastRow() < 2) {
       out.header = INSP.headers;
       out.rows = [];
+      out.rev = 'i1:' + sidikIsi_([out.rows]);
+      try { revCachePut_('inspeksi', out.rev, murahI); } catch (eP) {}
+      if (clientRev && String(clientRev) === out.rev) return { unchanged: true, rev: out.rev, ts: out.ts };
       return out;
     }
     var lebar = Math.max(sh.getLastColumn(), INSP.headers.length);
@@ -1109,6 +1286,11 @@ function inspeksiBulananRead_() {
     out.header = INSP.headers;
     out.rows = [];
     out.error = String(err && err.message ? err.message : err);
+  }
+  out.rev = 'i1:' + sidikIsi_([out.rows]);
+  try { revCachePut_('inspeksi', out.rev, murahI); } catch (eP) {}
+  if (clientRev && String(clientRev) === out.rev) {
+    return { unchanged: true, rev: out.rev, ts: out.ts };
   }
   return out;
 }
@@ -2334,6 +2516,15 @@ function repairMaster_(tipe) {
  * @param {string} [rev] revisi yang sudah dimiliki klien → balas `unchanged`
  */
 function masterLive_(rev) {
+  /* 1.13.0: jalan pintas cache rev — tanpa membaca kedua sheet master */
+  var murahM = '';
+  try {
+    var srcM = SpreadsheetApp.openById(SOURCE_SPREADSHEET_ID);
+    murahM = murahDariSheets_([srcM.getSheetByName('Mesin'), srcM.getSheetByName('Irrigator')]);
+    if (revCacheHit_('master', rev, murahM)) {
+      return { unchanged: true, rev: String(rev), generatedAt: new Date().toISOString() };
+    }
+  } catch (eM) {}
   var kmap = { Mesin: KOMPONEN_MESIN, Irrigator: KOMPONEN_IRRIGATOR };
   var mesin = bacaMasterRingkas_('Mesin');
   var irrigator = bacaMasterRingkas_('Irrigator');
@@ -2342,6 +2533,7 @@ function masterLive_(rev) {
      status yang baru diubah di sheet TIDAK pernah sampai ke web — inilah
      “sudah Sinkron tapi Data Unit masih Terpasang”. */
   var kunci = 'm1:' + sidikIsi_([mesin, irrigator, kmap]);
+  try { revCachePut_('master', kunci, murahM); } catch (eP) {}
   if (rev && String(rev) === kunci) {
     return { unchanged: true, rev: kunci, generatedAt: new Date().toISOString() };
   }
