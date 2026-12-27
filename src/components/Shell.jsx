@@ -212,7 +212,7 @@ export default function Shell({ children, route, navigate, sync, onSync, offline
             href={TARGET_SHEET.url}
             target="_blank"
             rel="noreferrer"
-            className="mt-2 inline-flex items-center gap-1 text-[10.5px] font-semibold text-brand/90 hover:text-brand"
+            className="mt-2 inline-flex min-h-8 items-center gap-1 rounded px-1.5 text-[11px] font-semibold text-brand/90 hover:text-brand"
           >
             Sheet “{TARGET_SHEET.name}” <IconExternal size={11} />
           </a>
@@ -237,7 +237,7 @@ export default function Shell({ children, route, navigate, sync, onSync, offline
       {open && (
         <div className="no-print fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-slate-900/35 backdrop-blur-sm" onClick={() => setOpen(false)} />
-          <div className="absolute inset-y-0 left-0 w-[264px] animate-fade-up border-r border-slate-900/10 bg-white">
+          <div className="absolute inset-y-0 left-0 w-[264px] max-w-[85vw] animate-fade-up border-r border-slate-900/10 bg-white">
             {SidebarInner}
           </div>
         </div>

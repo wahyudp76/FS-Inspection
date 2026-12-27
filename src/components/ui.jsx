@@ -248,7 +248,7 @@ export const Toast = ({ toast, onClose, duration }) => {
         <button
           onClick={onClose}
           aria-label="Tutup notifikasi"
-          className="-mr-0.5 shrink-0 rounded-lg border border-slate-900/10 bg-slate-900/[0.04] p-1.5 text-slate-600 transition hover:border-slate-900/20 hover:bg-slate-900/10 hover:text-slate-900"
+          className="tap-sm -mr-0.5 shrink-0 rounded-lg border border-slate-900/10 bg-slate-900/[0.04] p-1.5 text-slate-600 transition hover:border-slate-900/20 hover:bg-slate-900/10 hover:text-slate-900"
         >
           <svg width="12" height="12" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.4" fill="none" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
         </button>
@@ -395,14 +395,14 @@ export function MultiSelect({
               <button
                 type="button"
                 onClick={() => onChange([...options])}
-                className="rounded px-1.5 py-0.5 text-[10px] font-semibold text-brand hover:bg-brand/10"
+                className="tap-sm rounded px-1.5 py-0.5 text-[10px] font-semibold text-brand hover:bg-brand/10"
               >
                 Semua
               </button>
               <button
                 type="button"
                 onClick={() => onChange([])}
-                className="rounded px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-900/5"
+                className="tap-sm rounded px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-900/5"
               >
                 Reset
               </button>
@@ -455,7 +455,7 @@ export function MultiSelect({
 
           <div className="flex items-center justify-between border-t border-slate-900/[0.09] px-2.5 py-1.5">
             <span className="text-[10px] text-slate-500">{value.length ? `${value.length} dipilih` : 'Semua data'}</span>
-            <button type="button" onClick={() => setOpen(false)} className="rounded px-2 py-0.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-900/5">
+            <button type="button" onClick={() => setOpen(false)} className="tap-sm rounded px-2 py-0.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-900/5">
               Tutup
             </button>
           </div>

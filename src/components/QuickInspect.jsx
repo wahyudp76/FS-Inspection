@@ -104,7 +104,7 @@ export default function QuickInspect({ open, data, records, onClose, onSubmitted
           <button
             onClick={onClose}
             aria-label="Tutup"
-            className="rounded-lg border border-slate-900/10 bg-slate-900/[0.04] p-1.5 text-slate-600 transition hover:border-slate-900/20 hover:bg-slate-900/10 hover:text-slate-900"
+            className="tap-sm rounded-lg border border-slate-900/10 bg-slate-900/[0.04] p-1.5 text-slate-600 transition hover:border-slate-900/20 hover:bg-slate-900/10 hover:text-slate-900"
           >
             <IconX size={13} />
           </button>

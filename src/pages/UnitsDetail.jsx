@@ -42,7 +42,7 @@ export default function DetailDrawer({ unit, data, records, onClose, navigate, o
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg border border-slate-900/10 bg-slate-900/[0.03] p-1.5 text-slate-600 transition hover:border-slate-900/20 hover:text-slate-900"
+            className="tap-sm rounded-lg border border-slate-900/10 bg-slate-900/[0.03] p-1.5 text-slate-600 transition hover:border-slate-900/20 hover:text-slate-900"
             aria-label="Tutup detail"
           >
             <IconX size={15} />
