@@ -71,7 +71,9 @@ const angka = (v) => {
   if (typeof v === 'number') return v
   const s = String(v == null ? '' : v).trim()
   if (!s) return 0
-  const bersih = s.replace(/\./g, '').replace(',', '.').replace(/[^0-9.\-]/g, '')
+  /* koma = desimal (lokal Indonesia); titik tetap desimal.
+     jangan hapus titik dulu — skor desimal (mis. 89.6) akan jadi 896. */
+  const bersih = s.replace(',', '.').replace(/[^0-9.\-]/g, '')
   const n = Number(bersih)
   return Number.isFinite(n) ? n : 0
 }
@@ -228,7 +230,7 @@ const sebelumW = post(ctxW, { action: 'ping' }).records
 const sub = post(ctxW, {
   action: 'submit',
   payload: {
-    clientId: 'FSI-LIVE-T1', tipe: 'Mesin', kode: 'DEC0004', wilayah: 'PG2', unitJenis: 'DEC',
+    clientId: 'FSI-LIVE-T1', tipe: 'Mesin', kode: 'MES0001', wilayah: 'PG2', unitJenis: 'DEC',
     statusUnit: 'Rusak', tanggal: '2026-10-27', inspector: 'Audit Bot',
     komponen: { Accu: 'B', Mesin: 'C', Radiator: 'A' },
     /* angka klien sengaja SALAH — server harus menghitung sendiri */
@@ -240,7 +242,7 @@ cek('submit: ringkasan dihitung server (bukan dari klien)', r.a === 1 && r.b ===
 cek('submit: skor benar dari komponen', Math.abs((r.skor || 0) - 53.3) < 0.05, String(r.skor))
 cek('submit: aturan Rusak ⇒ Kritis berlaku', r.kondisi === 'Kritis', String(r.kondisi))
 cek('submit: satu baris baru saja', post(ctxW, { action: 'ping' }).records === sebelumW + 1)
-const dupW = post(ctxW, { action: 'submit', payload: { clientId: 'FSI-LIVE-T1', tipe: 'Mesin', kode: 'DEC0004', statusUnit: 'Rusak', komponen: { Accu: 'B' } } })
+const dupW = post(ctxW, { action: 'submit', payload: { clientId: 'FSI-LIVE-T1', tipe: 'Mesin', kode: 'MES0001', statusUnit: 'Rusak', komponen: { Accu: 'B' } } })
 cek('submit ulang idempoten', dupW.record?.duplicate === true && post(ctxW, { action: 'ping' }).records === sebelumW + 1)
 
 const up = post(ctxW, { action: 'update', payload: { id: r.id, komponen: { Accu: 'A' } } })
@@ -252,7 +254,7 @@ cek('update: ringkasan ikut dihitung ulang', upR.a === 2 && upR.c === 1 && upR.t
 const sm = post(ctxW, { action: 'syncmaster' })
 const masterMesinW = envW.sheets.Mesin
 const cariKode = (sh, kode) => sh.grid.findIndex((row) => String(row?.[1] || '').trim().toUpperCase() === kode)
-const baris = cariKode(masterMesinW, 'DEC0004')
+const baris = cariKode(masterMesinW, 'MES0001')
 const kepala = masterMesinW.grid[0]
 const kol = (nama) => kepala.findIndex((h) => String(h || '').trim() === nama)
 const selRingkas = baris > 0 ? {

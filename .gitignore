@@ -27,3 +27,6 @@ audit-shots/
 clicksweep.json
 perf-last.json
 data2/
+
+# scaffolding uji UI (bundle IIFE jsdom)
+tools/_uitest/
