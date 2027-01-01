@@ -203,6 +203,31 @@ export async function catatInspeksi(payload) {
 
 /* ------------------------------ analitik ------------------------------ */
 
+/** Daftar bulan yang ada di data inspeksi (ditambah bulan sekarang),
+ *  urut baru → lama. Dipakai filter bulan di dashboard inspeksi. */
+export function daftarBulanInspeksi(rows = [], hariIni = '') {
+  const set = new Set()
+  if (hariIni) set.add(hariIni)
+  for (const r of rows) {
+    const b = r.bulan || (r.tanggal || '').slice(0, 7)
+    if (!b) continue
+    if (/[A-Za-z]{3,}\s+\d{4}/.test(b)) set.add(b)
+    else {
+      const m = String(b).match(/^(\d{4})-(\d{2})/)
+      if (m) set.add(`${BULAN_NAMA[Number(m[2]) - 1] || ''} ${m[1]}`.trim())
+    }
+  }
+  /* urut berdasarkan tanggal (nama bulan Indonesia tidak urut leksikal) */
+  const kunci = (b) => {
+    const m = String(b).match(/(\d{4})/)
+    if (!m) return ''
+    const nama = String(b).replace(/\d{4}/, '').trim()
+    const i = BULAN_NAMA.indexOf(nama)
+    return i >= 0 ? `${m[1]}-${String(i + 1).padStart(2, '0')}` : m[1] + '-99'
+  }
+  return [...set].sort((a, b) => (kunci(a) < kunci(b) ? 1 : kunci(a) > kunci(b) ? -1 : 0))
+}
+
 /** Satu baris ringkas per unit: inspeksi bulan terakhir + status bulan ini. */
 export function ringkasPerUnit(units = [], rows = [], bulanAktif = '') {
   const peta = new Map()
@@ -311,6 +336,16 @@ export function ringkasInspeksi(units = [], rows = [], bulanAktif = '') {
   const temuanBulanIni = rows.filter((r) => r.bulan === bulanAktif).reduce((a, r) => a + r.t, 0)
   const totalItemBulanIni = rows.filter((r) => r.bulan === bulanAktif).reduce((a, r) => a + r.total, 0)
 
+  /* ---- kondisi per unit (dashboard normal vs tidak normal) ----
+     “Normal” = unit sudah diinspeksi bulan ini dan tidak ada item T;
+     “Tidak normal” = sudah diinspeksi, tapi ada temuan T bulan ini. */
+  const perKondisi = { normal: 0, tidakNormal: 0 }
+  for (const x of perUnit) {
+    if (!x.sudahBulanIni) continue
+    if (x.tBulanIni > 0) perKondisi.tidakNormal++
+    else perKondisi.normal++
+  }
+
   /* per divisi */
   const posisi = [...new Set(units.map((u) => u.posisi).filter(Boolean))].sort()
   const perDivisi = posisi.map((p) => {
@@ -379,6 +414,7 @@ export function ringkasInspeksi(units = [], rows = [], bulanAktif = '') {
     totalInspeksi: rows.length,
     temuanBulanIni,
     itemDiperiksaBulanIni: totalItemBulanIni,
+    perKondisi,
     perUnit,
     unitPerluInspeksi: belum,
     perDivisi,
