@@ -405,6 +405,34 @@ export function ScoreHistogramSplit({ data, height = 200, minH = 200, onBar }) {
   )
 }
 
+/* ------------------ Inspeksi per bulan (tren) ------------------ */
+/** Tren inspeksi bulanan: luas = jumlah inspeksi, batang = temuan tidak normal.
+ *  Data: [{ label, inspeksi, temuan }] (urut bulan lama → baru). */
+export function PerBulanChart({ data, height = 240, minH = 240 }) {
+  const fs = useTickFs()
+  return (
+    <ChartBox height={height} minH={minH}>
+    <ResponsiveContainer width="100%" height={rcHeight(height)}>
+      <ComposedChart data={data} margin={{ top: 8, right: 6, left: -22, bottom: 0 }}>
+        <defs>
+          <linearGradient id="gInsBulan" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#0d9488" stopOpacity={0.45} />
+            <stop offset="100%" stopColor="#0d9488" stopOpacity={0.03} />
+          </linearGradient>
+        </defs>
+        <CartesianGrid strokeDasharray="3 6" stroke="rgba(148,163,184,0.10)" vertical={false} />
+        <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: fs(10.5) }} interval="preserveStartEnd" />
+        <YAxis axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 11 }} allowDecimals={false} />
+        <Tooltip content={<TipBox />} />
+        <Legend iconType="circle" iconSize={6} wrapperStyle={{ fontSize: 11, paddingTop: 4 }} />
+        <Bar dataKey="temuan" name="Temuan (T)" fill="#f43f5e" radius={[3, 3, 0, 0]} maxBarSize={26} />
+        <Area type="monotone" dataKey="inspeksi" name="Inspeksi" stroke="#0d9488" strokeWidth={2} fill="url(#gInsBulan)" />
+      </ComposedChart>
+    </ResponsiveContainer>
+    </ChartBox>
+  )
+}
+
 /* ------------------ Mini sparkline untuk KPI ------------------ */
 export function Spark({ data, color = '#0d9488', height = 34 }) {
   if (!data?.length) return <div style={{ height }} />

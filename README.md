@@ -19,6 +19,7 @@ masuk ke Google Sheets **“Update ZPAS637” ▸ sheet `Data Inspeksi`**.
 |---|---|
 | **Dashboard** | 6 KPI, tren inspeksi (harian/mingguan/bulanan), donut status unit, bar komponen bermasalah, radar kondisi per sistem, kondisi per wilayah, distribusi skor, aktivitas petugas, unit prioritas perbaikan, inspeksi terbaru |
 | **Inspeksi** | Pilih unit → checklist per kelompok komponen (A / B / C) → catatan → kirim. Ada “tandai semua A/B/C” per kelompok, progres realtime, skor otomatis, perbandingan dengan inspeksi sebelumnya |
+| **Cek Inspeksi (bulanan)** | Resume inspeksi bulanan Field Support (FS.01/FS.02/SPE): dasbor ringkasan KPI, donut komposisi **normal vs tidak normal**, tren per bulan, cakupan per divisi & jenis checklist, item sering tidak normal. Filter **bulan** (per bulan: sudah/belum diinspeksi, temuan) dan filter **kondisi** (semua / normal / tidak normal) berlaku ke dasbor, daftar unit, dan riwayat |
 | **Data Unit** | Tabel master 274 unit, filter tipe/wilayah/status, pencarian, urut skor, detail per komponen + riwayat, ekspor CSV |
 | **Riwayat** | Semua sesi inspeksi, filter petugas/tipe/kata kunci, expand detail komponen, tren & komposisi temuan, ekspor CSV |
 | **Pengaturan** | Endpoint Apps Script, uji koneksi, tarik data dari sheet, kirim antrean lokal, mode demo |
