@@ -1,10 +1,17 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { kondisiOf, latestByUnit, fmtDateTime, cx, uniq, scoreColor } from '../lib/analytics'
 import { Card, CardHeader, Bar, StatusPill, Empty, Segmented, MultiSelect } from '../components/ui'
-import { IconSearch, IconTruck, IconDroplet, IconDownload, IconFilter, IconX } from '../components/icons'
+import { IconSearch, IconTruck, IconDroplet, IconDownload, IconFilter, IconX, IconCalendar, IconCheck, IconAlert, IconTrend } from '../components/icons'
 import DetailDrawer from './UnitsDetail'
 
 const PAGE = 20
+
+/* pemetaan pilihan filter kondisi → kondisi sheet */
+const PILIHAN_KONDISI = [
+  { nilai: 'Baik', label: 'Normal', icon: IconCheck, cls: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700' },
+  { nilai: 'Perlu Perhatian', label: 'Perlu Perhatian', icon: IconAlert, cls: 'border-amber-500/30 bg-amber-500/10 text-amber-700' },
+  { nilai: 'Kritis', label: 'Tidak Normal', icon: IconX, cls: 'border-rose-500/30 bg-rose-500/10 text-rose-700' },
+]
 
 export default function Units({ data, records, navigate, onInspeksi }) {
   const [tipe, setTipe] = useState('Semua')
@@ -15,6 +22,9 @@ export default function Units({ data, records, navigate, onInspeksi }) {
   const [sort, setSort] = useState('skor-asc')
   const [page, setPage] = useState(0)
   const [detail, setDetail] = useState(null)
+  /* ---- dashboard ringkasan inspeksi ---- */
+  const [bulanSel, setBulanSel] = useState('all') // 'all' | 'YYYY-MM'
+  const [kondisiSel, setKondisiSel] = useState('all') // 'all' | 'Baik' | 'Perlu Perhatian' | 'Kritis'
 
   const all = useMemo(
     () => [
@@ -27,12 +37,72 @@ export default function Units({ data, records, navigate, onInspeksi }) {
   const jenisList = useMemo(() => uniq(all.map((u) => u.unit)).filter(Boolean).sort(), [all])
   const latest = useMemo(() => latestByUnit(records), [records])
 
+  /* ============ RINGKASAN INSPEKSİ (dashboard sederhana) ============
+     Data sumber: catatan cek fisik (records) + master aset (all).
+     Filter bulan membatasi catatan yang dihitung; filter kondisi membatasi
+     daftar unit di bawahnya. Kondisi unit = kondisi cek fisik terbaru dalam
+     cakupan bulan; bila tidak ada catatan (dan tidak ada filter bulan),
+     memakai kondisi dari master (score + status). */
+  const poolTipe = useMemo(() => (tipe === 'Semua' ? all : all.filter((u) => u.tipe === tipe)), [all, tipe])
+  const recordsTipe = useMemo(
+    () => (tipe === 'Semua' ? records : records.filter((r) => r.tipe === tipe)),
+    [records, tipe]
+  )
+  const bulanList = useMemo(
+    () => [...new Set(recordsTipe.map((r) => String(r.tanggal || '').slice(0, 7)).filter((b) => /^\d{4}-\d{2}$/.test(b)))].sort().reverse(),
+    [recordsTipe]
+  )
+  const recBulan = useMemo(
+    () => (bulanSel === 'all' ? recordsTipe : recordsTipe.filter((r) => String(r.tanggal || '').slice(0, 7) === bulanSel)),
+    [recordsTipe, bulanSel]
+  )
+  const terakhirBulan = useMemo(() => latestByUnit(recBulan), [recBulan])
+  const kunci = (u) => `${u.tipe}:${u.kode}`
+  const kondisiUnit = (u) => {
+    const rec = terakhirBulan.get(kunci(u))
+    if (rec?.kondisi) return rec.kondisi
+    /* tidak ada catatan dalam cakupan: pakai master bila tidak ada filter bulan */
+    return bulanSel === 'all' ? kondisiOf(u.score, u.status) : null
+  }
+  const ringkasan = useMemo(() => {
+    const inspected = poolTipe.filter((u) => terakhirBulan.has(kunci(u)))
+    const counts = { Baik: 0, 'Perlu Perhatian': 0, Kritis: 0 }
+    for (const u of poolTipe) {
+      const k = kondisiUnit(u)
+      if (k in counts) counts[k]++
+    }
+    return {
+      unitTotal: poolTipe.length,
+      sudah: inspected.length,
+      belum: poolTipe.length - inspected.length,
+      catatan: recBulan.length,
+      kondisi: counts,
+    }
+  }, [poolTipe, terakhirBulan, recBulan])
+  const bulanLabel = (b) => {
+    const [th, bl] = b.split('-')
+    return `${['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'][Number(bl) - 1]} ${th}`
+  }
+  const bulanCatatan = useMemo(() => {
+    const m = new Map()
+    for (const r of recordsTipe) {
+      const b = String(r.tanggal || '').slice(0, 7)
+      if (!/^\d{4}-\d{2}$/.test(b)) continue
+      m.set(b, (m.get(b) || 0) + 1)
+    }
+    return m
+  }, [recordsTipe])
+
   const rows = useMemo(() => {
     let r = all
     if (tipe !== 'Semua') r = r.filter((u) => u.tipe === tipe)
     if (wilayahSel.length) r = r.filter((u) => wilayahSel.includes(u.wilayah))
     if (statusSel.length) r = r.filter((u) => statusSel.includes(u.status))
     if (jenisSel.length) r = r.filter((u) => jenisSel.includes(u.unit))
+    /* filter dashboard: bulan (hanya unit yang diinspeksi pada bulan itu) */
+    if (bulanSel !== 'all') r = r.filter((u) => terakhirBulan.has(`${u.tipe}:${u.kode}`))
+    /* filter dashboard: kondisi normal / perlu perhatian / kritis */
+    if (kondisiSel !== 'all') r = r.filter((u) => kondisiUnit(u) === kondisiSel)
     const qq = q.trim().toLowerCase()
     if (qq) r = r.filter((u) => [u.kode, u.spec, u.unit, u.pompa, u.nozzle, u.wilayah].filter(Boolean).join(' ').toLowerCase().includes(qq))
     const cmp = {
@@ -42,9 +112,9 @@ export default function Units({ data, records, navigate, onInspeksi }) {
       c: (a, b) => b.c - a.c || b.b - a.b,
     }[sort]
     return [...r].sort(cmp)
-  }, [all, tipe, wilayahSel, statusSel, jenisSel, q, sort])
+  }, [all, tipe, wilayahSel, statusSel, jenisSel, q, sort, bulanSel, kondisiSel, terakhirBulan])
 
-  useEffect(() => { setPage(0) }, [tipe, q, sort, wilayahSel, statusSel, jenisSel])
+  useEffect(() => { setPage(0) }, [tipe, q, sort, wilayahSel, statusSel, jenisSel, bulanSel, kondisiSel])
 
   const wilayahCount = useMemo(() => all.reduce((m, u) => { const k = u.wilayah || '—'; m[k] = (m[k] || 0) + 1; return m }, {}), [all])
   const statusCount = useMemo(() => all.reduce((m, u) => { const k = u.status || '—'; m[k] = (m[k] || 0) + 1; return m }, {}), [all])
@@ -134,9 +204,9 @@ export default function Units({ data, records, navigate, onInspeksi }) {
             </svg>
           </div>
 
-          {(wilayahSel.length > 0 || statusSel.length > 0 || jenisSel.length > 0 || tipe !== 'Semua' || q) && (
+          {(wilayahSel.length > 0 || statusSel.length > 0 || jenisSel.length > 0 || tipe !== 'Semua' || q || bulanSel !== 'all' || kondisiSel !== 'all') && (
             <button
-              onClick={() => { setWilayahSel([]); setStatusSel([]); setJenisSel([]); setTipe('Semua'); setQ(''); setPage(0) }}
+              onClick={() => { setWilayahSel([]); setStatusSel([]); setJenisSel([]); setTipe('Semua'); setQ(''); setBulanSel('all'); setKondisiSel('all'); setPage(0) }}
               className="btn-ghost !border-rose-500/30 !py-2 !text-[11.5px] !text-rose-600"
               title="Bersihkan semua filter"
             >
@@ -149,14 +219,93 @@ export default function Units({ data, records, navigate, onInspeksi }) {
         </div>
       </div>
 
+      {/* ============ DASHBOARD RINGKASAN INSPEKSİ ============
+          Riwayat cek fisik per bulan + sebaran kondisi. Filter bulan dan
+          kondisi di sini juga memfilter daftar unit di bawahnya. */}
+      <Card className="overflow-hidden">
+        <CardHeader
+          title="Ringkasan Inspeksi"
+          sub={`${bulanSel === 'all' ? 'Semua bulan' : bulanLabel(bulanSel)} · ${ringkasan.catatan} catatan cek fisik`}
+          right={<span className="chip"><IconCalendar size={11} /> {tipe === 'Semua' ? 'Mesin + Irrigator' : tipe}</span>}
+        />
+        <div className="card-pad space-y-4">
+          {/* ---- KPI ---- */}
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[
+              { label: 'Unit', nilai: ringkasan.unitTotal, icon: IconTruck, cls: 'border-slate-900/[0.09] bg-slate-900/[0.02] text-slate-700' },
+              { label: 'Sudah diinspeksi', nilai: ringkasan.sudah, icon: IconCheck, cls: 'border-emerald-500/25 bg-emerald-500/8 text-emerald-700' },
+              { label: 'Belum diinspeksi', nilai: ringkasan.belum, icon: IconCalendar, cls: 'border-amber-500/25 bg-amber-500/8 text-amber-700' },
+              { label: 'Catatan cek fisik', nilai: ringkasan.catatan, icon: IconTrend, cls: 'border-brand/25 bg-brand/8 text-brand' },
+            ].map((k) => (
+              <div key={k.label} className={cx('rounded-xl border px-3 py-2.5', k.cls)}>
+                <div className="flex items-center gap-1.5 text-[9.5px] font-semibold uppercase tracking-wider opacity-80">
+                  <k.icon size={11} /> {k.label}
+                </div>
+                <p className="mt-1 font-mono text-[20px] font-bold leading-tight">{k.nilai}</p>
+              </div>
+            ))}
+          </div>
+
+          {/* ---- filter kondisi: normal / tidak normal ---- */}
+          <div>
+            <p className="label">Kondisi</p>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                onClick={() => setKondisiSel('all')}
+                className={cx('tap-sm rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition', kondisiSel === 'all' ? 'border-brand bg-brand/10 text-brand' : 'border-slate-900/[0.09] bg-slate-900/[0.02] text-slate-600 hover:bg-slate-900/[0.05]')}
+              >
+                Semua <span className="font-mono opacity-70">{ringkasan.unitTotal}</span>
+              </button>
+              {PILIHAN_KONDISI.map((k) => (
+                <button
+                  key={k.nilai}
+                  onClick={() => setKondisiSel(kondisiSel === k.nilai ? 'all' : k.nilai)}
+                  className={cx('tap-sm inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition', kondisiSel === k.nilai ? k.cls : 'border-slate-900/[0.09] bg-slate-900/[0.02] text-slate-600 hover:bg-slate-900/[0.05]')}
+                  title={`${k.label} (${k.nilai})`}
+                >
+                  <k.icon size={12} /> {k.label} <span className="font-mono opacity-70">{ringkasan.kondisi[k.nilai] || 0}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* ---- filter bulan ---- */}
+          <div>
+            <p className="label">Bulan</p>
+            <div className="flex gap-1.5 overflow-x-auto pb-1">
+              <button
+                onClick={() => setBulanSel('all')}
+                className={cx('tap-sm shrink-0 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition', bulanSel === 'all' ? 'border-brand bg-brand/10 text-brand' : 'border-slate-900/[0.09] bg-slate-900/[0.02] text-slate-600 hover:bg-slate-900/[0.05]')}
+              >
+                Semua bulan <span className="font-mono opacity-70">{recordsTipe.length}</span>
+              </button>
+              {bulanList.map((b) => (
+                <button
+                  key={b}
+                  onClick={() => setBulanSel(bulanSel === b ? 'all' : b)}
+                  className={cx('tap-sm shrink-0 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition', bulanSel === b ? 'border-brand bg-brand/10 text-brand' : 'border-slate-900/[0.09] bg-slate-900/[0.02] text-slate-600 hover:bg-slate-900/[0.05]')}
+                  title={`${bulanLabel(b)}: ${bulanCatatan.get(b) || 0} catatan`}
+                >
+                  {bulanLabel(b)} <span className="font-mono opacity-70">{bulanCatatan.get(b) || 0}</span>
+                </button>
+              ))}
+              {!bulanList.length && <p className="py-1.5 text-[11px] text-slate-500">Belum ada catatan cek fisik.</p>}
+            </div>
+          </div>
+        </div>
+      </Card>
+
       <Card className="overflow-hidden">
         <CardHeader
           title="Master Aset"
-          sub={`${rows.length} unit ditampilkan dari ${all.length} unit${
-            wilayahSel.length || statusSel.length || jenisSel.length
-              ? ` · filter: ${[...wilayahSel, ...statusSel, ...jenisSel].join(', ')}`
-              : ''
-          }`}
+          sub={(() => {
+            const bagian = [rows.length + ' unit ditampilkan dari ' + all.length + ' unit']
+            if (wilayahSel.length || statusSel.length || jenisSel.length)
+              bagian.push('filter: ' + [...wilayahSel, ...statusSel, ...jenisSel].join(', '))
+            if (bulanSel !== 'all') bagian.push('bulan: ' + bulanLabel(bulanSel))
+            if (kondisiSel !== 'all') bagian.push('kondisi: ' + kondisiSel)
+            return bagian.join(' · ')
+          })()}
           right={<span className="chip">tb_mesin + tb_irrigator</span>}
         />
         {/* ---------- MOBILE: kartu ringkas, semua kolom terlihat tanpa geser ---------- */}
